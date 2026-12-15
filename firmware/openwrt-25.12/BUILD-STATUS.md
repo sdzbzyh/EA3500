@@ -24,7 +24,7 @@
 
 ## 完整功能候选与当前 Actions 状态
 
-截至 2026-12-15 UTC，旧 GUI baseline run [#49543430969](https://github.com/sdzbzyh/EA3500/actions/runs/49543430969) 仍在 `Build firmware`，最近一次查询为 `in_progress`；源码/configuration/download 步骤通过。该运行对应提交 `4df9374a552f5ec7e6de87be8c36fced9c5fd4c8`，只包含 LuCI 与 `ip-bridge`，不是下述新要求的完整候选。更新后的 workflow 不会取消它，后续候选在独立 workflow concurrency group 排队/运行。
+截至 2026-12-15 UTC，旧 GUI baseline run [#49543430969](https://github.com/sdzbzyh/EA3500/actions/runs/49543430969) 仍在 `Build firmware`，最近一次查询为 `in_progress`；源码/configuration/download 步骤通过。该运行对应提交 `4df9374a552f5ec7e6de87be8c36fced9c5fd4c8`，只包含 LuCI 与 `ip-bridge`，不是下述新要求的完整候选。更新后的 workflow 不会取消它。完整候选 run [#49545480767](https://github.com/sdzbzyh/EA3500/actions/runs/49545480767) 已于 12:58 UTC 触发；最近查询为 `in_progress`，正在安装 Actions runner 依赖，之后需复查配置、构建和产物校验结果。
 
 新配置已准备：LuCI package manager、APK/mBed TLS、简体中文翻译选择及首次启动 UCI 默认语言、全量 OpenWrt feeds 更新并按 [`feeds.lock`](feeds.lock) 固定五个 feed commit 后安装、USB mass-storage/ext4/block-mount、DSA bridge 工具。workflow 将校验 defconfig 保留这些选择，构建后检查 EA3500 factory image 不超 20 MiB 槽上限、manifest 中含包管理器/中文翻译/MWL8K firmware/bridge，并生成镜像 SHA-256；不应用双 CPU 实验 patch。闭源组件评估记录在 [`closed-source-components-zh.md`](../../docs/closed-source-components-zh.md)：旧原厂驱动 ABI 不匹配且没有可验证再分发许可，因此未盲目移植；沿用许可明确的上游 MWL8K 路线。
 
