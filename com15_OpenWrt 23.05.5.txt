@@ -1,0 +1,568 @@
+
+         __  __                      _ _
+        |  \/  | __ _ _ ____   _____| | |
+        | |\/| |/ _` | '__\ \ / / _ \ | |
+        | |  | | (_| | |   \ V /  __/ | |
+        |_|  |_|\__,_|_|    \_/ \___|_|_|
+ _   _     ____              _
+| | | |   | __ )  ___   ___ | |_ 
+| | | |___|  _ \ / _ \ / _ \| __| 
+| |_| |___| |_) | (_) | (_) | |_ 
+ \___/    |____/ \___/ \___/ \__| 
+ ** WNC BOARD: audi R2.2 LE **
+
+U-Boot 1.1.4 (Jan  2 2012 - 19:59:08) Marvell version: 3.5.9
+
+U-Boot code: 00600000 -> 0067FFF0  BSS: -> 006CFB20
+
+Soc: 88F6282 A1CPU running @ 800Mhz L2 running @ 400Mhz
+SysClock = 400Mhz , TClock = 200Mhz 
+
+DRAM (DDR2) CAS Latency = 5 tRP = 6 tRAS = 18 tRCD=6
+DRAM CS[0] base 0x00000000   size  64MB 
+DRAM Total size  64MB  16bit width
+Addresses 8M - 0M are saved for the U-Boot usage.
+Mem malloc Initialization (8M - 7M): Done
+NAND:64 MB
+Flash:  0 kB
+
+CPU : Marvell Feroceon (Rev 1)
+u_env Offset: 00080000
+s_env Offset: 00084000
+
+Streaming disabled 
+Write allocate disabled
+
+Module 0 is RGMII
+
+USB 0: host mode
+PEX 0: PCI Express Root Complex Interface
+PEX interface detected Link X1
+PEX 1: PCI Express Root Complex Interface
+PEX interface detected Link X1
+
+Updating boot_count ... done
+
+Net:   egiga0 [PRIME], egiga1
+Hit any key to stop autoboot:  0  0
+Audi>> printenv
+
+bootdelay=0
+baudrate=115200
+loads_echo=0
+ipaddr=192.168.1.10
+serverip=192.168.1.254
+rootpath=/mnt/ARM_FS
+netmask=255.255.255.0
+run_diag=yes
+console=console=ttyS0,115200
+badcount=0
+bootbadcount=0
+uenvbadcount=0
+senvbadcount=0
+buffbadcount=0
+fs_bootargs=unused
+mtdparts=mtdparts=nand_mtd:512k(uboot)ro,16k@512k(u_env),16k@528k(s_env),20m@2m(kernel),20m@2m(rootfs)fs,20m@22m(alt_kernel),20m@22m(alt_rootfs)fs,22m@42m(syscfg)
+mfg_mtdparts=mtdparts=nand_mtd:512k(uboot)ro,16k@512k(u_env),16k@528k(s_env),20m@2m(kernel),20m@2m(rootfs)fs,20m@22m(alt_kernel),20m@22m(alt_rootfs)fs,20m@42m(mfg_kernel),20m@42m(mfg_rootfs)fs,2m@62m(syscfg)
+ethprime=egiga0
+bootargs_root=root=/dev/nfs rw
+fs_bootargs_root=root=/dev/mtdblock4 ro rootfstype=jffs2
+alt_fs_bootargs_root=root=/dev/mtdblock6 ro rootfstype=jffs2
+mfg_fs_bootargs_root=root=/dev/mtdblock8 ro rootfstype=jffs2
+usb_fs_bootargs_root=root=/dev/sda1 rw rootfstype=ext2
+bootargs_end=:::DB88FXX81:eth0:none
+image_name=uImage
+nfsboot=tftp 0x2000000 uImage; setenv bootargs $(console) $(mfg_mtdparts) $(bootargs_root) nfsroot=$(serverip):$(rootpath) ip=$(ipaddr):$(serverip)$(bootargs_end); bootm 0x2000000;
+nandboot=nand read.e 0x2000000 0x200000 0x300000; setenv bootargs $(console) $(mtdparts) $(fs_bootargs_root) serial_number=$(sn) uuid=$(uuid) hw_version=$(hw) device_mac=$(mac) factory_date=$(date) wps_pin=$(wps); bootm 0x2000000;
+altnandboot=nand read.e 0x2000000 0x1600000 0x300000; setenv bootargs $(console) $(mtdparts) $(alt_fs_bootargs_root) serial_number=$(sn) uuid=$(uuid) hw_version=$(hw) device_mac=$(mac) factory_date=$(date) wps_pin=$(wps); bootm 0x2000000;
+mfgboot=nand read.e 0x2000000 0x2a00000 0x300000; setenv bootargs $(console) $(mfg_mtdparts) $(mfg_fs_bootargs_root) serial_number=$(sn) uuid=$(uuid) hw_version=$(hw) device_mac=$(mac) factory_date=$(date) wps_pin=$(wps); bootm 0x2000000;
+usbboot=usb start;ext2load usb 0:1 2000000 /uImage; setenv bootargs $(console) $(mtdparts) $(usb_fs_bootargs_root) rootdelay=10; bootm 0x2000000;
+standalone=fsload 0x2000000 $(image_name);setenv bootargs $(console) root=/dev/mtdblock0 rw ip=$(ipaddr):$(serverip)$(bootargs_end) $(mvPhoneConfig); bootm 0x2000000;
+lcd0_enable=0
+lcd0_params=640x480-16@60
+ethmtu=1500
+eth1mtu=1500
+mvPhoneConfig=mv_phone_config=dev[0]:fxs,dev[1]:fxo
+mvNetConfig=mv_net_config=(00:11:88:0f:62:81,0:1:2:3),mtu=1500
+usb0Mode=host
+yuk_ethaddr=00:00:00:EE:51:81
+nandEcc=1bit
+netretry=no
+rcvrip=169.254.100.100
+loadaddr=0x02000000
+autoload=no
+image_multi=yes
+mtdparts_version=2
+envsaved=yes
+ethact=egiga0
+auto_recovery=yes
+boot_part_ready=3
+boot_part=1
+bootcmd=run nandboot
+stdin=serial
+stdout=serial
+stderr=serial
+mainlineLinux=no
+enaMonExt=no
+enaCpuStream=no
+enaWrAllo=no
+pexMode=RC
+disL2Cache=no
+setL2CacheWT=yes
+disL2Prefetch=yes
+enaICPref=yes
+enaDCPref=yes
+sata_dma_mode=yes
+netbsd_en=no
+vxworks_en=no
+disaMvPnp=no
+enaAutoRecovery=yes
+pcieTune=no
+pcieTune1=no
+layout=ver.0.0.7
+model=EA3500
+hw=RGWM-C5_0GA
+edal_key=FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+mac=20:AA:4B:6B:5A:A7
+ethaddr=20:AA:4B:6B:5A:A7
+eth1addr=20:AA:4B:6B:5A:A8
+date=2012/02/13
+sn=12C10602208694
+uuid=520984642BD8F663394B7905AE0D5EB0
+wps=57604190
+
+Environment size: 3141/16380 bytes
+
+Audi>> tftpboot 0x02000000 linksys_ea3500-initramfs-uImage
+
+Using egiga0 device
+TFTP from server 192.168.1.254; our IP address is 192.168.1.10
+Filename 'linksys_ea3500-initramfs-uImage'.
+Load address: 0x2000000
+Loading: *#################################################################
+	 #################################################################
+	 #################################################################
+	 #################################################################
+	 #################################################################
+	 #################################################################
+	 #################################################################
+	 #################################################################
+	 #################################################################
+	 #################################################################
+	 #################################################################
+	 #################################################################
+	 #################################################################
+	 #################################################################
+	 #################################################################
+	 ########
+done
+Bytes transferred = 5031782 (4cc766 hex)
+Audi>> iminfo 0x02000000
+
+
+## Checking Image at 02000000 ...
+   Image Name:   ARM OpenWrt Linux-5.15.167
+   Created:      2024-09-23  12:34:46 UTC
+   Image Type:   ARM Linux Kernel Image (uncompressed)
+   Data Size:    5031718 Bytes =  4.8 MB
+   Load Address: 00008000
+   Entry Point:  00008000
+   Verifying Checksum ... OK
+Audi>> setenv bootargs console=ttyS0,115200 root=/dev/ram rw
+
+Audi>> bootm 0x02000000
+
+## Booting image at 02000000 ...
+   Image Name:   ARM OpenWrt Linux-5.15.167
+   Created:      2024-09-23  12:34:46 UTC
+   Image Type:   ARM Linux Kernel Image (uncompressed)
+   Data Size:    5031718 Bytes =  4.8 MB
+   Load Address: 00008000
+   Entry Point:  00008000
+   Verifying Checksum ... OK
+OK
+
+Starting kernel ...
+
+[    0.000000] Booting Linux on physical CPU 0x0
+[    0.000000] Linux version 5.15.167 (builder@buildhost) (arm-openwrt-linux-muslgnueabi-gcc (OpenWrt GCC 12.3.0 r24106-10cc5fcd00) 12.3.0, GNU ld (GNU Binutils) 2.40.0) #0 Mon Sep 23 12:34:46 2024
+[    0.000000] CPU: Feroceon 88FR131 [56251311] revision 1 (ARMv5TE), cr=0005397f
+[    0.000000] CPU: VIVT data cache, VIVT instruction cache
+[    0.000000] OF: fdt: Machine model: Linksys EA3500 (Audi)
+[    0.000000] Memory policy: Data cache writeback
+[    0.000000] Zone ranges:
+[    0.000000]   Normal   [mem 0x0000000000000000-0x0000000003ffffff]
+[    0.000000] Movable zone start for each node
+[    0.000000] Early memory node ranges
+[    0.000000]   node   0: [mem 0x0000000000000000-0x0000000003ffffff]
+[    0.000000] Initmem setup node 0 [mem 0x0000000000000000-0x0000000003ffffff]
+[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 16240
+[    0.000000] Kernel command line: console=ttyS0,115200 root=/dev/ram rw
+[    0.000000] Dentry cache hash table entries: 8192 (order: 3, 32768 bytes, linear)
+[    0.000000] Inode-cache hash table entries: 4096 (order: 2, 16384 bytes, linear)
+[    0.000000] mem auto-init: stack:off, heap alloc:off, heap free:off
+[    0.000000] Memory: 47596K/65536K available (6257K kernel code, 589K rwdata, 984K rodata, 8192K init, 218K bss, 17940K reserved, 0K cma-reserved)
+[    0.000000] SLUB: HWalign=32, Order=0-3, MinObjects=0, CPUs=1, Nodes=1
+[    0.000000] NR_IRQS: 16, nr_irqs: 16, preallocated irqs: 16
+[    0.000000] clocksource: orion_clocksource: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 9556302233 ns
+[    0.000001] sched_clock: 32 bits at 200MHz, resolution 5ns, wraps every 10737418237ns
+[    0.000049] Switching to timer-based delay loop, resolution 5ns
+[    0.000234] Calibrating delay loop (skipped), value calculated using timer frequency.. 400.00 BogoMIPS (lpj=2000000)
+[    0.000273] CPU: Testing write buffer coherency: ok
+[    0.000392] pid_max: default: 32768 minimum: 301
+[    0.001917] Mount-cache hash table entries: 1024 (order: 0, 4096 bytes, linear)
+[    0.001961] Mountpoint-cache hash table entries: 1024 (order: 0, 4096 bytes, linear)
+[    0.005860] Setting up static identity map for 0x100000 - 0x10003c
+[    0.006178] mvebu-soc-id: MVEBU SoC ID=0x6282, Rev=0x1
+[    0.012275] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604462750000 ns
+[    0.012322] futex hash table entries: 256 (order: -1, 3072 bytes, linear)
+[    0.012659] pinctrl core: initialized pinctrl subsystem
+[    0.015047] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+[    0.015516] DMA: preallocated 256 KiB pool for atomic coherent allocations
+[    0.017037] thermal_sys: Registered thermal governor 'step_wise'
+[    0.017147] cpuidle: using governor ladder
+[    0.017566] Feroceon L2: Enabling L2
+[    0.017616] Feroceon L2: Cache support initialised.
+[    0.025384] No ATAGs?
+[    0.035233] SCSI subsystem initialized
+[    0.035867] usbcore: registered new interface driver usbfs
+[    0.035940] usbcore: registered new interface driver hub
+[    0.036002] usbcore: registered new device driver usb
+[    0.037584] clocksource: Switched to clocksource orion_clocksource
+[    0.039354] NET: Registered PF_INET protocol family
+[    0.039616] IP idents hash table entries: 2048 (order: 2, 16384 bytes, linear)
+[    0.040569] tcp_listen_portaddr_hash hash table entries: 1024 (order: 0, 4096 bytes, linear)
+[    0.040623] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[    0.040652] TCP established hash table entries: 1024 (order: 0, 4096 bytes, linear)
+[    0.040687] TCP bind hash table entries: 1024 (order: 0, 4096 bytes, linear)
+[    0.040723] TCP: Hash tables configured (established 1024 bind 1024)
+[    0.040842] UDP hash table entries: 256 (order: 0, 4096 bytes, linear)
+[    0.040884] UDP-Lite hash table entries: 256 (order: 0, 4096 bytes, linear)
+[    0.041284] NET: Registered PF_UNIX/PF_LOCAL protocol family
+[    0.041339] PCI: CLS 0 bytes, default 32
+[    0.047951] workingset: timestamp_bits=14 max_order=14 bucket_order=0
+[    0.055818] squashfs: version 4.0 (2009/01/31) Phillip Lougher
+[    0.055851] jffs2: version 2.2 (NAND) (SUMMARY) (LZMA) (RTIME) (CMODE_PRIORITY) (c) 2001-2006 Red Hat, Inc.
+[    0.057508] Block layer SCSI generic (bsg) driver version 0.4 loaded (major 251)
+[    0.070416] kirkwood-pinctrl f1010000.pin-controller: registered pinctrl driver
+[    0.072256] mvebu-pcie mbus@f1000000:pcie@82000000: host bridge /mbus@f1000000/pcie@82000000 ranges:
+[    0.072323] mvebu-pcie mbus@f1000000:pcie@82000000:      MEM 0x00f1040000..0x00f1041fff -> 0x0000040000
+[    0.072406] mvebu-pcie mbus@f1000000:pcie@82000000:      MEM 0x00f1044000..0x00f1045fff -> 0x0000044000
+[    0.072452] mvebu-pcie mbus@f1000000:pcie@82000000:      MEM 0x00f1080000..0x00f1081fff -> 0x0000080000
+[    0.072496] mvebu-pcie mbus@f1000000:pcie@82000000:      MEM 0xffffffffffffffff..0x00fffffffe -> 0x0100000000
+[    0.072536] mvebu-pcie mbus@f1000000:pcie@82000000:       IO 0xffffffffffffffff..0x00fffffffe -> 0x0100000000
+[    0.072577] mvebu-pcie mbus@f1000000:pcie@82000000:      MEM 0xffffffffffffffff..0x00fffffffe -> 0x0200000000
+[    0.072610] mvebu-pcie mbus@f1000000:pcie@82000000:       IO 0xffffffffffffffff..0x00fffffffe -> 0x0200000000
+[    0.073037] mvebu-pcie mbus@f1000000:pcie@82000000: PCI host bridge to bus 0000:00
+[    0.073062] pci_bus 0000:00: root bus resource [bus 00-ff]
+[    0.073090] pci_bus 0000:00: root bus resource [mem 0xf1040000-0xf1041fff] (bus address [0x00040000-0x00041fff])
+[    0.073118] pci_bus 0000:00: root bus resource [mem 0xf1044000-0xf1045fff] (bus address [0x00044000-0x00045fff])
+[    0.073145] pci_bus 0000:00: root bus resource [mem 0xf1080000-0xf1081fff] (bus address [0x00080000-0x00081fff])
+[    0.073169] pci_bus 0000:00: root bus resource [mem 0xe0000000-0xefffffff]
+[    0.073191] pci_bus 0000:00: root bus resource [io  0x1000-0xeffff]
+[    0.073312] pci 0000:00:01.0: [11ab:6282] type 01 class 0x060400
+[    0.073685] pci 0000:00:02.0: [11ab:6282] type 01 class 0x060400
+[    0.075243] PCI: bus0: Fast back to back transfers disabled
+[    0.075268] pci 0000:00:01.0: bridge configuration invalid ([bus 00-00]), reconfiguring
+[    0.075295] pci 0000:00:02.0: bridge configuration invalid ([bus 00-00]), reconfiguring
+[    0.075469] pci 0000:01:00.0: [11ab:2a41] type 00 class 0x020000
+[    0.075520] pci 0000:01:00.0: reg 0x10: [mem 0x90000000-0x9000ffff 64bit]
+[    0.075560] pci 0000:01:00.0: reg 0x18: [mem 0x90010000-0x9001ffff 64bit]
+[    0.077237] PCI: bus1: Fast back to back transfers disabled
+[    0.077261] pci_bus 0000:01: busn_res: [bus 01-ff] end is updated to 01
+[    0.077440] pci 0000:02:00.0: [11ab:2a42] type 00 class 0x020000
+[    0.077489] pci 0000:02:00.0: reg 0x10: [mem 0x98000000-0x9800ffff 64bit]
+[    0.077529] pci 0000:02:00.0: reg 0x18: [mem 0x98010000-0x9801ffff 64bit]
+[    0.079276] PCI: bus2: Fast back to back transfers disabled
+[    0.079300] pci_bus 0000:02: busn_res: [bus 02-ff] end is updated to 02
+[    0.079573] pci 0000:00:01.0: BAR 8: assigned [mem 0xe0000000-0xe00fffff]
+[    0.079607] pci 0000:00:02.0: BAR 8: assigned [mem 0xe0100000-0xe01fffff]
+[    0.079636] pci 0000:01:00.0: BAR 0: assigned [mem 0xe0000000-0xe000ffff 64bit]
+[    0.079673] pci 0000:01:00.0: BAR 2: assigned [mem 0xe0010000-0xe001ffff 64bit]
+[    0.079709] pci 0000:00:01.0: PCI bridge to [bus 01]
+[    0.079734] pci 0000:00:01.0:   bridge window [mem 0xe0000000-0xe00fffff]
+[    0.079772] pci 0000:02:00.0: BAR 0: assigned [mem 0xe0100000-0xe010ffff 64bit]
+[    0.079809] pci 0000:02:00.0: BAR 2: assigned [mem 0xe0110000-0xe011ffff 64bit]
+[    0.079844] pci 0000:00:02.0: PCI bridge to [bus 02]
+[    0.079868] pci 0000:00:02.0:   bridge window [mem 0xe0100000-0xe01fffff]
+[    0.080471] Serial: 8250/16550 driver, 16 ports, IRQ sharing enabled
+[    0.083237] printk: console [ttyS0] disabled
+[    0.083368] f1012000.serial: ttyS0 at MMIO 0xf1012000 (irq = 25, base_baud = 12500000) is a 16550A
+[    0.929129] printk: console [ttyS0] enabled
+[    0.934140] Loading iSCSI transport class v2.0-870.
+[    0.945315] nand: device found, Manufacturer ID: 0xad, Chip ID: 0x76
+[    0.951751] nand: Hynix NAND 64MiB 3,3V 8-bit
+[    0.956137] nand: 64 MiB, SLC, erase size: 16 KiB, page size: 512, OOB size: 16
+[    0.963573] Scanning device for bad blocks
+[    1.322650] Bad eraseblock 3292 at 0x000003370000
+[    1.413974] 9 fixed-partitions partitions found on MTD device orion_nand
+[    1.420734] Creating 9 MTD partitions on "orion_nand":
+[    1.425906] 0x000000000000-0x000000080000 : "u-boot"
+[    1.434303] 0x000000080000-0x000000084000 : "u_env"
+[    1.440076] 0x000000084000-0x000000088000 : "s_env"
+[    1.447384] 0x000000200000-0x000001600000 : "kernel1"
+[    1.454742] 0x000000500000-0x000001600000 : "rootfs1"
+[    1.462459] 0x000001600000-0x000002a00000 : "kernel2"
+[    1.469797] 0x000001900000-0x000002a00000 : "rootfs2"
+[    1.477532] 0x000002a00000-0x000004000000 : "syscfg"
+[    1.484288] 0x000000088000-0x000000200000 : "unused"
+[    1.514425] mv88e6085 f1072004.mdio-bus-mii:10: switch 0x1710 detected: Marvell 88E6171, revision 2
+[    1.791155] mv643xx_eth: MV-643xx 10/100/1000 ethernet driver version 1.4
+[    1.799120] mv643xx_eth_port mv643xx_eth_port.0 eth0: port 0 with MAC address 20:aa:4b:6b:5a:a7
+[    1.808207] i2c_dev: i2c /dev entries driver
+[    1.813647] orion_wdt: Initial timeout 21 sec
+[    1.830881] marvell-cesa f1030000.crypto: CESA device successfully registered
+[    1.839449] NET: Registered PF_INET6 protocol family
+[    1.847361] Segment Routing with IPv6
+[    1.851170] In-situ OAM (IOAM) with IPv6
+[    1.855224] NET: Registered PF_PACKET protocol family
+[    1.860387] bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
+[    1.873763] 8021q: 802.1Q VLAN Support v1.8
+[    1.883581] mv88e6085 f1072004.mdio-bus-mii:10: switch 0x1710 detected: Marvell 88E6171, revision 2
+[    3.164602] mv88e6085 f1072004.mdio-bus-mii:10: configuring for fixed/ link mode
+[    3.179824] mv88e6085 f1072004.mdio-bus-mii:10: Link is Up - 1Gbps/Full - flow control off
+[    3.191923] mv88e6085 f1072004.mdio-bus-mii:10 ethernet1 (uninitialized): PHY [mv88e6xxx-1:00] driver [Generic PHY] (irq=POLL)
+[    3.214844] mv88e6085 f1072004.mdio-bus-mii:10 ethernet2 (uninitialized): PHY [mv88e6xxx-1:01] driver [Generic PHY] (irq=POLL)
+[    3.239462] mv88e6085 f1072004.mdio-bus-mii:10 ethernet3 (uninitialized): PHY [mv88e6xxx-1:02] driver [Generic PHY] (irq=POLL)
+[    3.259208] mv88e6085 f1072004.mdio-bus-mii:10 ethernet4 (uninitialized): PHY [mv88e6xxx-1:03] driver [Generic PHY] (irq=POLL)
+[    3.282085] mv88e6085 f1072004.mdio-bus-mii:10 internet (uninitialized): PHY [mv88e6xxx-1:04] driver [Generic PHY] (irq=POLL)
+[    3.295790] DSA: tree 0 setup
+[    3.299517] clk: Disabling unused clocks
+[    3.327199] Freeing unused kernel image (initmem) memory: 8192K
+[    3.333210] Run /init as init process
+[    3.751303] init: Console is alive
+[    3.754997] init: - watchdog -
+[    3.767940] kmodloader: loading kernel modules from /etc/modules-boot.d/*
+[    3.777510] ehci_hcd: USB 2.0 'Enhanced' Host Controller (EHCI) Driver
+[    3.786331] fsl-ehci: Freescale EHCI Host controller driver
+[    3.794856] ehci-orion: EHCI orion driver
+[    3.799143] orion-ehci f1050000.ehci: EHCI Host Controller
+[    3.804692] orion-ehci f1050000.ehci: new USB bus registered, assigned bus number 1
+[    3.812593] orion-ehci f1050000.ehci: irq 29, io mem 0xf1050000
+[    3.847613] orion-ehci f1050000.ehci: USB 2.0 started, EHCI 1.00
+[    3.854450] hub 1-0:1.0: USB hub found
+[    3.859088] hub 1-0:1.0: 1 port detected
+[    3.865880] ehci-platform: EHCI generic platform driver
+[    3.877013] kmodloader: done loading kernel modules from /etc/modules-boot.d/*
+[    3.895611] init: - preinit -
+[    4.148848] random: jshn: uninitialized urandom read (4 bytes read)
+[    4.215994] random: jshn: uninitialized urandom read (4 bytes read)
+[    4.284367] mtdblock: MTD device 'u_env' is NAND, please consider using UBI block devices instead.
+[    4.322976] random: jshn: uninitialized urandom read (4 bytes read)
+[    4.618221] mv643xx_eth_port mv643xx_eth_port.0 eth0: link up, 1000 Mb/s, full duplex, flow control disabled
+[    4.629299] mv88e6085 f1072004.mdio-bus-mii:10 ethernet1: configuring for phy/gmii link mode
+[    4.640405] IPv6: ADDRCONF(NETDEV_CHANGE): eth0: link becomes ready
+Press the [f] key and hit [enter] to enter failsafe mode
+Press the [1], [2], [3] or [4] key and hit [enter] to select the debug level
+[    6.814950] procd: - early -
+[    6.818684] procd: - watchdog -
+[    7.427656] procd: - watchdog -
+[    7.431137] procd: - ubus -
+[    7.440571] random: ubusd: uninitialized urandom read (4 bytes read)
+[    7.484601] random: ubusd: uninitialized urandom read (4 bytes read)
+[    7.491416] random: ubusd: uninitialized urandom read (4 bytes read)
+[    7.501194] procd: - init -
+Please press Enter to activate this console.
+[    7.730395] urngd: jent-rng init failed, err: 11
+[    7.967166] kmodloader: loading kernel modules from /etc/modules.d/*
+[    8.077574] PPP generic driver version 2.4.2
+[    8.086522] NET: Registered PF_PPPOX protocol family
+[    8.108850] kmodloader: done loading kernel modules from /etc/modules.d/*
+[    8.247627] random: crng init done
+[    8.251063] random: 28 urandom warning(s) missed due to ratelimiting
+[    9.320345] mtdblock: MTD device 'u_env' is NAND, please consider using UBI block devices instead.
+[   40.014821] mv643xx_eth_port mv643xx_eth_port.0 eth0: link up, 1000 Mb/s, full duplex, flow control disabled
+[   40.108079] mv88e6085 f1072004.mdio-bus-mii:10 ethernet1: configuring for phy/gmii link mode
+[   40.189277] br-lan: port 1(ethernet1) entered blocking state
+[   40.194991] br-lan: port 1(ethernet1) entered disabled state
+[   40.282691] device ethernet1 entered promiscuous mode
+[   40.287816] device eth0 entered promiscuous mode
+[   40.596088] mv88e6085 f1072004.mdio-bus-mii:10 ethernet2: configuring for phy/gmii link mode
+[   40.666260] br-lan: port 2(ethernet2) entered blocking state
+[   40.672012] br-lan: port 2(ethernet2) entered disabled state
+[   40.792372] device ethernet2 entered promiscuous mode
+[   40.904851] mv88e6085 f1072004.mdio-bus-mii:10 ethernet3: configuring for phy/gmii link mode
+[   40.944334] br-lan: port 3(ethernet3) entered blocking state
+[   40.950093] br-lan: port 3(ethernet3) entered disabled state
+[   41.055757] device ethernet3 entered promiscuous mode
+[   41.162869] mv88e6085 f1072004.mdio-bus-mii:10 ethernet4: configuring for phy/gmii link mode
+[   41.220834] br-lan: port 4(ethernet4) entered blocking state
+[   41.226559] br-lan: port 4(ethernet4) entered disabled state
+[   41.316876] device ethernet4 entered promiscuous mode
+[   41.423307] mv88e6085 f1072004.mdio-bus-mii:10 internet: configuring for phy/gmii link mode
+[   44.830538] mv88e6085 f1072004.mdio-bus-mii:10 ethernet2: Link is Up - 1Gbps/Full - flow control rx/tx
+[   44.839979] br-lan: port 2(ethernet2) entered blocking state
+[   44.845681] br-lan: port 2(ethernet2) entered forwarding state
+[   44.889427] IPv6: ADDRCONF(NETDEV_CHANGE): br-lan: link becomes ready
+
+
+
+BusyBox v1.36.1 (2024-09-23 12:34:46 UTC) built-in shell (ash)
+
+  _______                     ________        __
+ |       |.-----.-----.-----.|  |  |  |.----.|  |_
+ |   -   ||  _  |  -__|     ||  |  |  ||   _||   _|
+ |_______||   __|_____|__|__||________||__|  |____|
+          |__| W I R E L E S S   F R E E D O M
+ -----------------------------------------------------
+ OpenWrt 23.05.5, r24106-10cc5fcd00
+ -----------------------------------------------------
+=== WARNING! =====================================
+There is no root password defined on this device!
+Use the "passwd" command to set up a new password
+in order to prevent unauthorized SSH logins.
+--------------------------------------------------
+root§OpenWrt:/# echo "===== SYSTEM ====="
+===== SYSTEM =====
+root§OpenWrt:/# id
+uname -a
+cat /proc/cmdline
+
+echo "===== MEMORY ====="
+cauid=0(root) gid=0(root)
+t /proc/root§OpenWrt:/# uname -a
+meminfo
+
+echo "===== MTD ====="
+cat /proc/mtd
+
+echo "====Linux OpenWrt 5.15.167 #0 Mon Sep 23 12:34:46 2024 armv5tel GNU/Linux
+root§OpenWrt:/# cat /proc/cmdline
+= NAND DEVICES ====="
+ls -l /dev/mtd*
+ls -l /sys/class/mconsole=ttyS0,115200 root=/dev/ram rw
+td/
+
+echroot§OpenWrt:/# 
+root§OpenWrt:/# echo "===== MEMORY ====="
+===== MEMORY =====
+root§OpenWrt:/# cat /proc/meminfo
+o "===== NAND DIAGNOSTICS ====="
+dmesg ö grep -iE 'nandömtdöbad blocköeccMemTotal:          55788 kB
+MemFree:           31216 kB
+MemAvailable:      19592 kB
+Buffers:               0 kB
+Cached:            10268 kB
+SwapCached:            0 kB
+Active:             1604 kB
+Inactive:          10300 kB
+Active(anon):       1604 kB
+Inactive(anon):    10300 kB
+Active(file):          0 kB
+Inactive(file):        0 kB
+Unevictable:           0 kB
+Mlocked:               0 kB
+SwapTotal:             0 kB
+SwapFree:              0 kB
+Dirty:                 0 kB
+Writeback:             0 kB
+AnonPages:          1652 kB
+Mapped:             2828 kB
+Shmem:             10268 kB
+KReclaimable:       1324 kB
+Slab:               5092 kB
+SReclaimable:       1324 kB
+SUnreclaim:         3768 kB
+KernelStack:         408 kB
+PageTables:          220 kB
+NFS_Unstable:          0 kB
+Bounce:                0 kB
+WritebackTmp:          0 kB
+CommitLimit:       27892 kB
+Committed_AS:      16436 kB
+VmallocTotal:     966656 kB
+VmallocUsed:        2928 kB
+VmallocChunk:          0 kB
+Percpu:               64 kB
+öhammingroot§OpenWrt:/# 
+root§OpenWrt:/# echo "===== MTD ====="
+===== MTD =====
+root§OpenWrt:/# cat /proc/mtd
+'
+
+echo "===== BACKUP TOOLS ====="
+command -v nanddump
+command -v nandwrite
+command -v fdev:    size   erasesize  name
+mtd0: 00080000 00004000 "u-boot"
+mtd1: 00004000 00004000 "u_env"
+mtd2: 00004000 00004000 "s_env"
+mtd3: 01400000 00004000 "kernel1"
+mtd4: 01100000 00004000 "rootfs1"
+mtd5: 01400000 00004000 "kernel2"
+mtd6: 01100000 00004000 "rootfs2"
+mtd7: 01600000 00004000 "syscfg"
+mtd8: 00178000 00004000 "unused"
+root§OpenWrt:/# 
+root§OpenWrt:/# echo "===== NAND DEVICES ====="
+===== NAND DEVICES =====
+root§OpenWrt:/# ls -l /dev/mtd*
+lash_erase
+command -v mtdcrw-------    1 root     root       90,   0 Jan  1  1970 /dev/mtd0
+crw-------    1 root     root       90,   1 Jan  1  1970 /dev/mtd0ro
+crw-------    1 root     root       90,   2 Jan  1  1970 /dev/mtd1
+crw-------    1 root     root       90,   3 Jan  1  1970 /dev/mtd1ro
+crw-------    1 root     root       90,   4 Jan  1  1970 /dev/mtd2
+crw-------    1 root     root       90,   5 Jan  1  1970 /dev/mtd2ro
+crw-------    1 root     root       90,   6 Jan  1  1970 /dev/mtd3
+crw-------    1 root     root       90,   7 Jan  1  1970 /dev/mtd3ro
+crw-------    1 root     root       90,   8 Jan  1  1970 /dev/mtd4
+crw-------    1 root     root       90,   9 Jan  1  1970 /dev/mtd4ro
+crw-------    1 root     root       90,  10 Jan  1  1970 /dev/mtd5
+crw-------    1 root     root       90,  11 Jan  1  1970 /dev/mtd5ro
+crw-------    1 root     root       90,  12 Jan  1  1970 /dev/mtd6
+crw-------    1 root     root       90,  13 Jan  1  1970 /dev/mtd6ro
+crw-------    1 root     root       90,  14 Jan  1  1970 /dev/mtd7
+crw-------    1 root     root       90,  15 Jan  1  1970 /dev/mtd7ro
+crw-------    1 root     root       90,  16 Jan  1  1970 /dev/mtd8
+crw-------    1 root     root       90,  17 Jan  1  1970 /dev/mtd8ro
+brw-------    1 root     root       31,   0 Jan  1  1970 /dev/mtdblock0
+brw-------    1 root     root       31,   1 Jan  1  1970 /dev/mtdblock1
+brw-------    1 root     root       31,   2 Jan  1  1970 /dev/mtdblock2
+brw-------    1 root     root       31,   3 Jan  1  1970 /dev/mtdblock3
+brw-------    1 root     root       31,   4 Jan  1  1970 /dev/mtdblock4
+brw-------    1 root     root       31,   5 Jan  1  1970 /dev/mtdblock5
+brw-------    1 root     root       31,   6 Jan  1  1970 /dev/mtdblock6
+brw-------    1 root     root       31,   7 Jan  1  1970 /dev/mtdblock7
+brw-------    1 root     root       31,   8 Jan  1  1970 /dev/mtdblock8
+root§OpenWrt:/# ls -l /sys/class/mtd/
+lrwxrwxrwx    1 root     root             0 Jan  1  1970 mtd0 -> ../../devices/platform/mbus§f1000000/f4000000.nand/mtd/mtd0
+lrwxrwxrwx    1 root     root             0 Jan  1  1970 mtd0ro -> ../../devices/platform/mbus§f1000000/f4000000.nand/mtd/mtd0ro
+lrwxrwxrwx    1 root     root             0 Jan  1  1970 mtd1 -> ../../devices/platform/mbus§f1000000/f4000000.nand/mtd/mtd1
+lrwxrwxrwx    1 root     root             0 Jan  1  1970 mtd1ro -> ../../devices/platform/mbus§f1000000/f4000000.nand/mtd/mtd1ro
+lrwxrwxrwx    1 root     root             0 Jan  1  1970 mtd2 -> ../../devices/platform/mbus§f1000000/f4000000.nand/mtd/mtd2
+lrwxrwxrwx    1 root     root             0 Jan  1  1970 mtd2ro -> ../../devices/platform/mbus§f1000000/f4000000.nand/mtd/mtd2ro
+lrwxrwxrwx    1 root     root             0 Jan  1  1970 mtd3 -> ../../devices/platform/mbus§f1000000/f4000000.nand/mtd/mtd3
+lrwxrwxrwx    1 root     root             0 Jan  1  1970 mtd3ro -> ../../devices/platform/mbus§f1000000/f4000000.nand/mtd/mtd3ro
+lrwxrwxrwx    1 root     root             0 Jan  1  1970 mtd4 -> ../../devices/platform/mbus§f1000000/f4000000.nand/mtd/mtd4
+lrwxrwxrwx    1 root     root             0 Jan  1  1970 mtd4ro -> ../../devices/platform/mbus§f1000000/f4000000.nand/mtd/mtd4ro
+lrwxrwxrwx    1 root     root             0 Jan  1  1970 mtd5 -> ../../devices/platform/mbus§f1000000/f4000000.nand/mtd/mtd5
+lrwxrwxrwx    1 root     root             0 Jan  1  1970 mtd5ro -> ../../devices/platform/mbus§f1000000/f4000000.nand/mtd/mtd5ro
+lrwxrwxrwx    1 root     root             0 Jan  1  1970 mtd6 -> ../../devices/platform/mbus§f1000000/f4000000.nand/mtd/mtd6
+lrwxrwxrwx    1 root     root             0 Jan  1  1970 mtd6ro -> ../../devices/platform/mbus§f1000000/f4000000.nand/mtd/mtd6ro
+lrwxrwxrwx    1 root     root             0 Jan  1  1970 mtd7 -> ../../devices/platform/mbus§f1000000/f4000000.nand/mtd/mtd7
+lrwxrwxrwx    1 root     root             0 Jan  1  1970 mtd7ro -> ../../devices/platform/mbus§f1000000/f4000000.nand/mtd/mtd7ro
+lrwxrwxrwx    1 root     root             0 Jan  1  1970 mtd8 -> ../../devices/platform/mbus§f1000000/f4000000.nand/mtd/mtd8
+lrwxrwxrwx    1 root     root             0 Jan  1  1970 mtd8ro -> ../../devices/platform/mbus§f1000000/f4000000.nand/mtd/mtd8ro
+root§OpenWrt:/# 
+root§OpenWrt:/# echo "===== NAND DIAGNOSTICS ====="
+===== NAND DIAGNOSTICS =====
+root§OpenWrt:/# dmesg ö grep -iE 'nandömtdöbad blocköeccöhamming'
+Ä    0.055851Ü jffs2: version 2.2 (NAND) (SUMMARY) (LZMA) (RTIME) (CMODE_PRIORITY) (c) 2001-2006 Red Hat, Inc.
+Ä    0.945315Ü nand: device found, Manufacturer ID: 0xad, Chip ID: 0x76
+Ä    0.951751Ü nand: Hynix NAND 64MiB 3,3V 8-bit
+Ä    0.956137Ü nand: 64 MiB, SLC, erase size: 16 KiB, page size: 512, OOB size: 16
+Ä    0.963573Ü Scanning device for bad blocks
+Ä    1.413974Ü 9 fixed-partitions partitions found on MTD device orion_nand
+Ä    1.420734Ü Creating 9 MTD partitions on "orion_nand":
+Ä    4.284367Ü mtdblock: MTD device 'u_env' is NAND, please consider using UBI block devices instead.
+Ä    9.320345Ü mtdblock: MTD device 'u_env' is NAND, please consider using UBI block devices instead.
+root§OpenWrt:/# 
+root§OpenWrt:/# echo "===== BACKUP TOOLS ====="
+===== BACKUP TOOLS =====
+root§OpenWrt:/# command -v nanddump
+root§OpenWrt:/# command -v nandwrite
+root§OpenWrt:/# command -v flash_erase
+root§OpenWrt:/# command -v mtd
+/sbin/mtd
+root§OpenWrt:/# 

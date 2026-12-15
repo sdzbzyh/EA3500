@@ -1,0 +1,468 @@
+
+         __  __                      _ _
+        |  \/  | __ _ _ ____   _____| | |
+        | |\/| |/ _` | '__\ \ / / _ \ | |
+        | |  | | (_| | |   \ V /  __/ | |
+        |_|  |_|\__,_|_|    \_/ \___|_|_|
+ _   _     ____              _
+| | | |   | __ )  ___   ___ | |_ 
+| | | |___|  _ \ / _ \ / _ \| __| 
+| |_| |___| |_) | (_) | (_) | |_ 
+ \___/    |____/ \___/ \___/ \__| 
+ ** WNC BOARD: audi R2.2 LE **
+
+U-Boot 1.1.4 (Jan  2 2012 - 19:59:08) Marvell version: 3.5.9
+
+U-Boot code: 00600000 -> 0067FFF0  BSS: -> 006CFB20
+
+Soc: 88F6282 A1CPU running @ 800Mhz L2 running @ 400Mhz
+SysClock = 400Mhz , TClock = 200Mhz 
+
+DRAM (DDR2) CAS Latency = 5 tRP = 6 tRAS = 18 tRCD=6
+DRAM CS[0] base 0x00000000   size  64MB 
+DRAM Total size  64MB  16bit width
+Addresses 8M - 0M are saved for the U-Boot usage.
+Mem malloc Initialization (8M - 7M): Done
+NAND:64 MB
+Flash:  0 kB
+
+CPU : Marvell Feroceon (Rev 1)
+u_env Offset: 00080000
+s_env Offset: 00084000
+
+Streaming disabled 
+Write allocate disabled
+
+Module 0 is RGMII
+
+USB 0: host mode
+PEX 0: PCI Express Root Complex Interface
+PEX interface detected Link X1
+PEX 1: PCI Express Root Complex Interface
+PEX interface detected Link X1
+
+Updating boot_count ... done
+
+Net:   egiga0 [PRIME], egiga1
+Hit any key to stop autoboot:  0 
+
+NAND read: device 0 offset 0x200000, size 0x300000
+
+
+Reading data from 0x200000 --   0% complete.
+Reading data from 0x207a00 --   1% complete.
+Reading data from 0x20f400 --   2% complete.
+Reading data from 0x217000 --   3% complete.
+Reading data from 0x21ea00 --   4% complete.
+Reading data from 0x226600 --   5% complete.
+Reading data from 0x22e000 --   6% complete.
+Reading data from 0x235c00 --   7% complete.
+Reading data from 0x23d600 --   8% complete.
+Reading data from 0x245000 --   9% complete.
+Reading data from 0x24cc00 --  10% complete.
+Reading data from 0x254600 --  11% complete.
+Reading data from 0x25c200 --  12% complete.
+Reading data from 0x263c00 --  13% complete.
+Reading data from 0x26b800 --  14% complete.
+Reading data from 0x273200 --  15% complete.
+Reading data from 0x27ae00 --  16% complete.
+Reading data from 0x282800 --  17% complete.
+Reading data from 0x28a200 --  18% complete.
+Reading data from 0x291e00 --  19% complete.
+Reading data from 0x299800 --  20% complete.
+Reading data from 0x2a1400 --  21% complete.
+Reading data from 0x2a8e00 --  22% complete.
+Reading data from 0x2b0a00 --  23% complete.
+Reading data from 0x2b8400 --  24% complete.
+Reading data from 0x2bfe00 --  25% complete.
+Reading data from 0x2c7a00 --  26% complete.
+Reading data from 0x2cf400 --  27% complete.
+Reading data from 0x2d7000 --  28% complete.
+Reading data from 0x2dea00 --  29% complete.
+Reading data from 0x2e6600 --  30% complete.
+Reading data from 0x2ee000 --  31% complete.
+Reading data from 0x2f5c00 --  32% complete.
+Reading data from 0x2fd600 --  33% complete.
+Reading data from 0x305000 --  34% complete.
+Reading data from 0x30cc00 --  35% complete.
+Reading data from 0x314600 --  36% complete.
+Reading data from 0x31c200 --  37% complete.
+Reading data from 0x323c00 --  38% complete.
+Reading data from 0x32b800 --  39% complete.
+Reading data from 0x333200 --  40% complete.
+Reading data from 0x33ae00 --  41% complete.
+Reading data from 0x342800 --  42% complete.
+Reading data from 0x34a200 --  43% complete.
+Reading data from 0x351e00 --  44% complete.
+Reading data from 0x359800 --  45% complete.
+Reading data from 0x361400 --  46% complete.
+Reading data from 0x368e00 --  47% complete.
+Reading data from 0x370a00 --  48% complete.
+Reading data from 0x378400 --  49% complete.
+Reading data from 0x37fe00 --  50% complete.
+Reading data from 0x387a00 --  51% complete.
+Reading data from 0x38f400 --  52% complete.
+Reading data from 0x397000 --  53% complete.
+Reading data from 0x39ea00 --  54% complete.
+Reading data from 0x3a6600 --  55% complete.
+Reading data from 0x3ae000 --  56% complete.
+Reading data from 0x3b5c00 --  57% complete.
+Reading data from 0x3bd600 --  58% complete.
+Reading data from 0x3c5000 --  59% complete.
+Reading data from 0x3ccc00 --  60% complete.
+Reading data from 0x3d4600 --  61% complete.
+Reading data from 0x3dc200 --  62% complete.
+Reading data from 0x3e3c00 --  63% complete.
+Reading data from 0x3eb800 --  64% complete.
+Reading data from 0x3f3200 --  65% complete.
+Reading data from 0x3fae00 --  66% complete.
+Reading data from 0x402800 --  67% complete.
+Reading data from 0x40a200 --  68% complete.
+Reading data from 0x411e00 --  69% complete.
+Reading data from 0x419800 --  70% complete.
+Reading data from 0x421400 --  71% complete.
+Reading data from 0x428e00 --  72% complete.
+Reading data from 0x430a00 --  73% complete.
+Reading data from 0x438400 --  74% complete.
+Reading data from 0x43fe00 --  75% complete.
+Reading data from 0x447a00 --  76% complete.
+Reading data from 0x44f400 --  77% complete.
+Reading data from 0x457000 --  78% complete.
+Reading data from 0x45ea00 --  79% complete.
+Reading data from 0x466600 --  80% complete.
+Reading data from 0x46e000 --  81% complete.
+Reading data from 0x475c00 --  82% complete.
+Reading data from 0x47d600 --  83% complete.
+Reading data from 0x485000 --  84% complete.
+Reading data from 0x48cc00 --  85% complete.
+Reading data from 0x494600 --  86% complete.
+Reading data from 0x49c200 --  87% complete.
+Reading data from 0x4a3c00 --  88% complete.
+Reading data from 0x4ab800 --  89% complete.
+Reading data from 0x4b3200 --  90% complete.
+Reading data from 0x4bae00 --  91% complete.
+Reading data from 0x4c2800 --  92% complete.
+Reading data from 0x4ca200 --  93% complete.
+Reading data from 0x4d1e00 --  94% complete.
+Reading data from 0x4d9800 --  95% complete.
+Reading data from 0x4e1400 --  96% complete.
+Reading data from 0x4e8e00 --  97% complete.
+Reading data from 0x4f0a00 --  98% complete.
+Reading data from 0x4f8400 --  99% complete.
+Reading data from 0x4ffe00 -- 100% complete.
+ 3145728 bytes read: OK
+## Booting image at 02000000 ...
+   Image Name:   Linux-2.6.35.8
+   Created:      2012-11-14  10:31:20 UTC
+   Image Type:   ARM Linux Kernel Image (uncompressed)
+   Data Size:    2682360 Bytes =  2.6 MB
+   Load Address: 00008000
+   Entry Point:  00008000
+   Verifying Checksum ... OK
+OK
+
+Starting kernel ...
+
+Uncompressing Linux... done, booting the kernel.
+
+Linux version 2.6.35.8 (root@hudson-node) (gcc version 4.2.0 20070413 (prerelease) (CodeSourcery Sourcery G++ Lite 2007q1-21)) #1 Wed Nov 14 02:31:16 PST 2012
+CPU: Feroceon 88FR131 [56251311] revision 1 (ARMv5TE), cr=00053977
+CPU: VIVT data cache, VIVT instruction cache
+Machine: Feroceon-KW
+Using UBoot passing parameters structure
+Memory policy: ECC disabled, Data cache writeback
+Built 1 zonelists in Zone order, mobility grouping on.  Total pages: 16256
+Kernel command line: console=ttyS0,115200 mtdparts=nand_mtd:512k(uboot)ro,16k@512k(u_env),16k@528k(s_env),20m@2m(kernel),20m@2m(rootfs)fs,20m@22m(alt_kernel),20m@22m(alt_rootfs)fs,22m@42m(syscfg) root=/dev/mtdblock4 ro rootfstype=jffs2 serial_number=12C10602208694 uuid=520984642BD8F663394B7905AE0D5EB0 hw_version=RGWM-C5_0GA device_mac=20:AA:4B:6B:5A:A7 factory_date=2012/02/13 wps_pin=57604190
+PID hash table entries: 256 (order: -2, 1024 bytes)
+Dentry cache hash table entries: 8192 (order: 3, 32768 bytes)
+Inode-cache hash table entries: 4096 (order: 2, 16384 bytes)
+Memory: 64MB = 64MB total
+Memory: 59416k/59416k available, 6120k reserved, 0K highmem
+Virtual kernel memory layout:
+    vector  : 0xffff0000 - 0xffff1000   (   4 kB)
+    fixmap  : 0xfff00000 - 0xfffe0000   ( 896 kB)
+    DMA     : 0xffc00000 - 0xffe00000   (   2 MB)
+    vmalloc : 0xc4800000 - 0xe8000000   ( 568 MB)
+    lowmem  : 0xc0000000 - 0xc4000000   (  64 MB)
+    modules : 0xbf000000 - 0xc0000000   (  16 MB)
+      .init : 0xc0008000 - 0xc0027000   ( 124 kB)
+      .text : 0xc0027000 - 0xc04db000   (4816 kB)
+      .data : 0xc04fe000 - 0xc052ac20   ( 180 kB)
+Hierarchical RCU implementation.
+	RCU-based detection of stalled CPUs is disabled.
+	Verbose stalled-CPUs detection is disabled.
+NR_IRQS:128
+Console: colour dummy device 80x30
+Calibrating delay loop... 799.53 BogoMIPS (lpj=3997696)
+pid_max: default: 32768 minimum: 301
+Mount-cache hash table entries: 512
+CPU: Testing write buffer coherency: ok
+NET: Registered protocol family 16
+Feroceon L2: Enabling L2
+Feroceon L2: Cache support initialised.
+
+CPU Interface
+-------------
+SDRAM_CS0 ....base 00000000, size  64MB 
+SDRAM_CS1 ....disable
+SDRAM_CS2 ....disable
+SDRAM_CS3 ....disable
+PEX0_MEM ....base e0000000, size 128MB 
+PEX0_IO ....base f2000000, size   1MB 
+PEX1_MEM ....base e8000000, size 128MB 
+PEX1_IO ....base f2100000, size   1MB 
+INTER_REGS ....base f1000000, size   1MB 
+NFLASH_CS ....base fa000000, size   2MB 
+SPI_CS ....base f4000000, size  16MB 
+BOOT_ROM_CS ....no such
+DEV_BOOTCS ....no such
+CRYPT_ENG ....base f0000000, size   2MB 
+
+  Marvell Development Board (LSP Version KW_LSP_6.0.0)-- audi  Soc: MV88F6282 Rev 1 LE
+
+ Detected Tclk 200000000 and SysClk 400000000 
+MV Buttons Device Load
+Marvell USB EHCI Host controller #0: c3c3c800
+PEX0 interface detected Link X1
+PEX1 interface detected Link X1
+PCI: bus0: Fast back to back transfers disabled
+PCI: bus1: Fast back to back transfers disabled
+pci 0000:01:01.0: BAR 0: assigned [mem 0xe8000000-0xe800ffff 64bit]
+pci 0000:01:01.0: BAR 0: set to [mem 0xe8000000-0xe800ffff 64bit] (PCI address [0xe8000000-0xe800ffff]
+pci 0000:01:01.0: BAR 2: assigned [mem 0xe8010000-0xe801ffff 64bit]
+pci 0000:01:01.0: BAR 2: set to [mem 0xe8010000-0xe801ffff 64bit] (PCI address [0xe8010000-0xe801ffff]
+pci 0000:00:01.0: BAR 0: assigned [mem 0xe0000000-0xe000ffff 64bit]
+pci 0000:00:01.0: BAR 0: set to [mem 0xe0000000-0xe000ffff 64bit] (PCI address [0xe0000000-0xe000ffff]
+pci 0000:00:01.0: BAR 2: assigned [mem 0xe0010000-0xe001ffff 64bit]
+pci 0000:00:01.0: BAR 2: set to [mem 0xe0010000-0xe001ffff 64bit] (PCI address [0xe0010000-0xe001ffff]
+bio: create slab <bio-0> at 0
+vgaarb: loaded
+cfg80211: Calling CRDA to update world regulatory domain
+Switching to clocksource kw_clocksource
+NET: Registered protocol family 2
+IP route cache hash table entries: 1024 (order: 0, 4096 bytes)
+TCP established hash table entries: 2048 (order: 2, 16384 bytes)
+TCP bind hash table entries: 2048 (order: 1, 8192 bytes)
+TCP: Hash tables configured (established 2048 bind 2048)
+TCP reno registered
+UDP hash table entries: 256 (order: 0, 4096 bytes)
+UDP-Lite hash table entries: 256 (order: 0, 4096 bytes)
+NET: Registered protocol family 1
+RPC: Registered udp transport module.
+RPC: Registered tcp transport module.
+RPC: Registered tcp NFSv4.1 backchannel transport module.
+RTC has been updated!!!
+rtc mv_rtc: rtc core: registered kw-rtc as rtc0
+RTC registered
+cpufreq: Init kirkwood cpufreq driver
+Warning: TS unit is powered off.
+MV Buttons Driver Load
+squashfs: version 4.0 (2009/01/31) Phillip Lougher
+NTFS driver 2.1.29 [Flags: R/W].
+JFFS2 version 2.2. (NAND) © 2001-2006 Red Hat, Inc.
+msgmni has been set to 116
+io scheduler noop registered (default)
+HDLC line discipline maxframe=4096
+N_HDLC line discipline registered.
+Serial: 8250/16550 driver, 4 ports, IRQ sharing disabled
+serial8250.0: ttyS0 at MMIO 0xf1012000 (irq = 33) is a 16550A
+console [ttyS0] enabled
+serial8250.0: ttyS1 at MMIO 0xf1012100 (irq = 34) is a 16550A
+Using Hamming 1-bit ECC for NAND device
+NAND device: Manufacturer ID: 0xad, Chip ID: 0x76 (Hynix NAND 64MiB 3,3V 8-bit)
+Scanning device for bad blocks
+Bad eraseblock 3292 at 0x000003370000
+8 cmdlinepart partitions found on MTD device nand_mtd
+Using command line partition definition
+Creating 8 MTD partitions on "nand_mtd":
+0x000000000000-0x000000080000 : "uboot"
+0x000000080000-0x000000084000 : "u_env"
+0x000000084000-0x000000088000 : "s_env"
+0x000000200000-0x000001600000 : "kernel"
+0x000000490000-0x000001600000 : "rootfs"
+0x000001600000-0x000002a00000 : "alt_kernel"
+0x000001890000-0x000002a00000 : "alt_rootfs"
+0x000002a00000-0x000004000000 : "syscfg"
+Loading Marvell Ethernet Driver:
+  o Cached descriptors in DRAM
+  o DRAM SW cache-coherency
+  o 2 Giga ports supported
+  o Multi RX Queue support - 4 RX queues
+  o Multi TX Queue support - 2 TX Queues
+  o TCP segmentation offload (TSO) supported
+  o Large Receive offload (LRO) supported
+  o Receive checksum offload supported
+  o Transmit checksum offload supported
+  o Driver ERROR statistics enabled
+  o Driver INFO statistics enabled
+  o Proc tool API enabled
+  o SKB Reuse supported - (Disabled)
+  o SKB Recycle supported - (Disabled)
+  o Rx descripors: q0=128 q1=128 q2=128 q3=128
+  o Tx descripors: q0=532 q1=532
+  o Loading network interface(s):
+     o register under mv88fx_eth platform
+     o eth0, ifindex = 2, GbE port = 0
+     o eth1, ifindex = 3, GbE port = 1
+  o Loading Switch QuarterDeck driver
+    o Setting Switch CPU port (port #5) for 1000 Full with FC
+    o Setting Switch CPU port (port #6) for 1000 Full with FC
+ init switch 6171R 
+
+PPP generic driver version 2.4.2
+PPP MPPE Compression module registered
+NET: Registered protocol family 24
+SLIP: version 0.8.4-NET3.019-NEWTTY (dynamic channels, max=256).
+mice: PS/2 mouse device common for all mice
+i2c /dev entries driver
+sdhci: Secure Digital Host Controller Interface driver
+sdhci: Copyright(c) Pierre Ossman
+NET: Registered protocol family 26
+u32 classifier
+    Actions configured
+Netfilter messages via NETLINK v0.30.
+nf_conntrack version 0.5.0 (928 buckets, 3712 max)
+CONFIG_NF_CT_ACCT is deprecated and will be removed soon. Please use
+nf_conntrack.acct=1 kernel parameter, acct=1 nf_conntrack module option or
+sysctl net.netfilter.nf_conntrack_acct=1 to enable it.
+ctnetlink v0.93: registering with nfnetlink.
+nf_conntrack_rtsp v0.6.21 loading
+IPv4 over IPv4 tunneling driver
+nf_nat_rtsp v0.6.21 loading
+ip_tables: (C) 2000-2006 Netfilter Core Team
+TCP cubic registered
+NET: Registered protocol family 10
+ip6_tables: (C) 2000-2006 Netfilter Core Team
+IPv6 over IPv4 tunneling driver
+NET: Registered protocol family 17
+Bridge firewalling registered
+Ebtables v2.0 registered
+L2TP core driver, V2.0
+PPPoL2TP kernel driver, V2.0
+802.1Q VLAN Support v1.8 Ben Greear <greearb@candelatech.com>
+All bugs added by David S. Miller <davem@redhat.com>
+lib80211: common routines for IEEE802.11 drivers
+rtc mv_rtc: setting system clock to 2000-01-01 00:00:00 UTC (946684800)
+jffs2_scan_eraseblock(): Magic bitmask 0x1985 not found at 0x00f3a9ac: 0x0001 instead
+jffs2_scan_eraseblock(): Magic bitmask 0x1985 not found at 0x00f3a9b0: 0x0201 instead
+jffs2_scan_eraseblock(): Magic bitmask 0x1985 not found at 0x00f3a9b8: 0x0003 instead
+jffs2_scan_eraseblock(): Magic bitmask 0x1985 not found at 0x00f3a9bc: 0x2700 instead
+jffs2_scan_eraseblock(): Magic bitmask 0x1985 not found at 0x00f3a9c0: 0x433d instead
+jffs2_scan_eraseblock(): Magic bitmask 0x1985 not found at 0x00f3a9c4: 0x6f63 instead
+jffs2_scan_eraseblock(): Magic bitmask 0x1985 not found at 0x00f3a9c8: 0x7473 instead
+jffs2_scan_eraseblock(): Magic bitmask 0x1985 not found at 0x00f3a9cc: 0x3b73 instead
+jffs2_scan_eraseblock(): Magic bitmask 0x1985 not found at 0x00f3a9d0: 0x563d instead
+jffs2_scan_eraseblock(): Magic bitmask 0x1985 not found at 0x00f3a9d4: 0x7265 instead
+Further such events for this erase block will not be printed
+VFS: Mounted root (jffs2 filesystem) readonly on device 31:4.
+Freeing init memory: 124K
+*******************************************************************
+
+                   |           |
+                 .|||.       .|||.
+             ..:|||||||:...:|||||||:..
+             C i s c o   S y s t e m s
+
+   Copyright (c) 2011 by Cisco Systems, Inc. All Rights Reserved.   
+   Booting audi (firmware version 1.1.39.145204) 
+*******************************************************************
+[utopia][init] System Initialization
+No MTD partition located for /tmp, using tmpfs
+[utopia][init] Starting udev..
+bdutil board utility kernel module, version 1.3
+bdutil board utility kernel module boardId (17)
+bdutil board utility gpio kernel module, version 1.3
+bdutil board utility buttons kernel module, version 1.2
+bdutil board utility LEDs kernel module, version 1.3
+bdutil board utility pwm LED kernel module, version 1.3
+bdutil board utility eeprom kernel module, version 1.3
+orion_wdt module load (249)
+Orion Watchdog Timer: Initial timeout 21 sec
+[utopia][init] Using persistent syscfg data from /var/config/syscfg
+[utopia][init] Starting system logging
+[utopia][init] Starting sysevent subsystem
+[utopia][init] Late loading kernel modules
+[utopia][init] Setting any unset system values to default
+ioctl: Bad address
+ioctl: Bad address
+0x9000000 0x1000000
+system_state-normal|/etc/led/solid.sh ; system_state-error|/etc/led/blink_15_sec.sh ; system_state-heartbeat|/etc/led/blink_slow.sh ; fwupd-start|/etc/led/blink_slow.sh ; fwupd-success|/etc/led/solid.sh ; fwupd-failed|/etc/led/blink_15_sec.sh ; wps-running|/etc/led/blink_normal.sh ; wps-success|/etc/led/solid.sh ; wps-failed|/etc/led/blink_15_sec.sh ; wps-stopped|/etc/led/solid.sh ; led_ethernet_on|/etc/led/rear_all_default.sh ; led_ethernet_off|/etc/led/rear_all_off.sh ;\
+0xa000000 0x1000000
+0xb000000 0x1000000
+0xc000000 0x1000000
+0xd000000 0x1000000
+0xe000000 0x1000000
+0xf000000 0x1000000
+0x10000000 0x1000000
+0x11000000 0x1000000
+0x12000000 0x1000000
+0x13000000 0x1000000
+0x14000000 0x1000000
+0x15000000 0x1000000
+0x16000000 0x1000000
+file sharing waiting for lan startup
+Cannot find downloads MTD partition, /dev/
+Updating BootCount Page[25]:3200 ... Done
+
+[utopia][init] Starting bdutil daemon
+BDUTIL daemon mode
+mount: mounting /tmp/backup on /www/backup failed: No such file or directory
+[utopia][init] Starting HBT kernel daemon
+[utopia][init] Starting WDT kernel daemon
+Channel list is available. Do nothing
+Fri Jul 20 06:00:00 UTC 2012
+
+
+(none) login: Loading /lib/modules/2.6.35.8/ap8x.ko with GPL
+Loading /etc/24G_power_table_FCC to wdev0
+Loading /etc/5G_power_table_FCC to wdev1
+Set 2.4G radio to 2TX(2x3 mode)
+Device is Router
+Setting regioncode 0x10 to wdev0
+Lighttpd Model Base: EA3500
+Generating Rainier lighttpd config
+Setting regioncode 0x10 to wdev1
+Fire up the user vap
+starting wireless link monitor
+Build temporary www configuration directory: 
+TSLIIHauhEfGE
+Device is Router
+Registering Service myrouter._http._tcp.local port 80
+Got a reply for myrouter._http._tcp.local.: Name now registered and active
+/etc/init.d/service_file_sharing.sh: line 153: /etc/init.d/service_mediaserver.sh: not found
+ls: /tmp/anon_smb/: No such file or directory
+Fire up the user vap
+starting wireless link monitor
+Configuration file: /tmp/hostapd-wdev0ap0.conf
+Using interface wdev0ap0 with hwaddr 20:aa:4b:6b:5a:a9 and ssid 'Cisco08694'
+WPS: Converting display to virtual_display for WPS 2.0 compliance
+WPS: Converting push_button to virtual_push_button for WPS 2.0 compliance
+Configuration file: /tmp/hostapd-wdev1ap0.conf
+Failed to modify password entry for user guest
+Using interface wdev1ap0 with hwaddr 20:aa:4b:6b:5a:ab and ssid 'Cisco08694'
+WPS: Converting display to virtual_display for WPS 2.0 compliance
+WPS: Converting push_button to virtual_push_button for WPS 2.0 compliance
+killall: nmbd: no process killed
+ls: /mnt/: No such file or directory
+ls: /mnt/: No such file or directory
+find: /mnt/: No such file or directory
+find: /mnt/: No such file or directory
+find: /mnt/: No such file or directory
+total smb count 0
+total ftp count 0
+Restarting nfqrecv service...
+total med count 0
+ls: /mnt/: No such file or directory
+ls: /mnt/: No such file or directory
+find: /mnt/: No such file or directory
+find: /mnt/: No such file or directory
+find: /mnt/: No such file or directory
+total smb count 0
+total ftp count 0
+total med count 0
+file_sharing waiting a while for system resources before starting
+ls: /tmp/anon_smb/: No such file or directory
+Failed to modify password entry for user guest
+Starting smbd ... 
+
+
