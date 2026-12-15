@@ -1,0 +1,5 @@
+#!/bin/sh
+# Make the LuCI interface use Simplified Chinese on first boot.
+uci -q set luci.main.lang='zh_cn'
+uci -q commit luci
+exit 0

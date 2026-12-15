@@ -1,4 +1,4 @@
-name: EA3500 OpenWrt 25.12 LuCI baseline
+name: EA3500 OpenWrt 25.12 full-feature candidate
 
 on:
   push:
@@ -7,14 +7,18 @@ on:
     paths:
       - .github/workflows/ea3500-openwrt-build.yml
       - firmware/openwrt-25.12/ea3500.config.seed
+      - firmware/openwrt-25.12/feeds.lock
+      - firmware/openwrt-25.12/files/**
+      - docs/closed-source-components-zh.md
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ea3500-openwrt-luci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ea3500-openwrt-full-${{ github.ref }}
+  # Do not cancel the already-running GUI baseline; queue this fuller candidate.
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -26,10 +30,13 @@ jobs:
       DEBIAN_FRONTEND: noninteractive
     steps:
       # Only check out the non-sensitive build seed, not the NAND/rootfs evidence.
-      - name: Check out EA3500 build seed
+      - name: Check out EA3500 build seed and first-boot defaults
         uses: actions/checkout@v7.0.1
         with:
-          sparse-checkout: firmware/openwrt-25.12/ea3500.config.seed
+          sparse-checkout: |
+            firmware/openwrt-25.12/ea3500.config.seed
+            firmware/openwrt-25.12/feeds.lock
+            firmware/openwrt-25.12/files
           sparse-checkout-cone-mode: false
 
       - name: Install OpenWrt host dependencies
@@ -48,13 +55,25 @@ jobs:
           git -C openwrt fetch --depth=1 origin "$OPENWRT_REF"
           git -C openwrt checkout --detach FETCH_HEAD
 
-      - name: Fetch pinned LuCI feed
+      - name: Fetch OpenWrt package feeds
         working-directory: openwrt
         run: |
-          ./scripts/feeds update luci
-          ./scripts/feeds install -a -p luci
+          ./scripts/feeds update -a
+          while read -r feed revision; do
+            [[ -z "$feed" || "$feed" == \#* ]] && continue
+            git -C "feeds/$feed" checkout --detach "$revision"
+            test "$(git -C "feeds/$feed" rev-parse HEAD)" = "$revision"
+          done < "$GITHUB_WORKSPACE/firmware/openwrt-25.12/feeds.lock"
+          ./scripts/feeds install -a
+          cp "$GITHUB_WORKSPACE/firmware/openwrt-25.12/feeds.lock" "$GITHUB_WORKSPACE/feed-revisions.txt"
 
-      - name: Configure EA3500 LuCI baseline
+      - name: Add EA3500 first-boot defaults
+        working-directory: openwrt
+        run: |
+          mkdir -p files
+          cp -a "$GITHUB_WORKSPACE/firmware/openwrt-25.12/files/." files/
+
+      - name: Configure EA3500 full-feature candidate
         working-directory: openwrt
         run: |
           cp "$GITHUB_WORKSPACE/firmware/openwrt-25.12/ea3500.config.seed" .config
@@ -63,9 +82,12 @@ jobs:
           grep -qx 'CONFIG_PACKAGE_kmod-mwl8k=y' .config
           grep -qx 'CONFIG_PACKAGE_mwl8k-firmware=y' .config
           grep -qx 'CONFIG_PACKAGE_luci=y' .config
+          grep -qx 'CONFIG_PACKAGE_luci-app-package-manager=y' .config
+          grep -qx 'CONFIG_LUCI_LANG_zh_Hans=y' .config
+          grep -qx 'CONFIG_PACKAGE_apk-mbedtls=y' .config
           grep -qx 'CONFIG_PACKAGE_ip-bridge=y' .config
           ! grep -qx 'CONFIG_PACKAGE_kmod-bonding=y' .config
-          echo 'EA3500 LuCI baseline configuration confirmed.'
+          echo 'EA3500 full-feature candidate configuration confirmed.'
 
       - name: Download package sources
         working-directory: openwrt
@@ -80,6 +102,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          mapfile -t repo_files < <(find build_dir -type f -path '*/etc/apk/repositories.d/distfeeds.list' -print)
+          if (( ${#repo_files[@]} == 0 )) || ! grep -Eq '^https://[^[:space:]]+' "${repo_files[0]}"; then
+            echo 'No active HTTPS APK distribution feed was found in the built rootfs.' >&2
+            exit 1
+          fi
+          cp "${repo_files[0]}" "$GITHUB_WORKSPACE/ea3500-distfeeds.list"
           out=bin/targets/kirkwood/generic
           test -d "$out"
           mapfile -t images < <(find "$out" -maxdepth 1 -type f -iname '*ea3500*' -print | sort)
@@ -89,6 +117,29 @@ jobs:
             exit 1
           fi
           printf '%s\n' "${images[@]}"
+
+          # EA3500 has a 4 MiB kernel plus at most a 16 MiB UBI/rootfs per slot.
+          mapfile -t factory < <(find "$out" -maxdepth 1 -type f -iname '*ea3500*factory.bin' -print)
+          if (( ${#factory[@]} == 0 )); then
+            echo 'No EA3500 factory image found; refusing to publish this candidate.' >&2
+            exit 1
+          fi
+          for image in "${factory[@]}"; do
+            size=$(stat -c '%s' "$image")
+            printf 'factory image %s: %s bytes (20 MiB slot ceiling)\n' "${image##*/}" "$size"
+            (( size <= 20 * 1024 * 1024 )) || { echo 'EA3500 factory image exceeds the slot ceiling.' >&2; exit 1; }
+          done
+
+          mapfile -t manifests < <(find "$out" -maxdepth 1 -type f -iname '*ea3500*manifest' -print)
+          if (( ${#manifests[@]} == 0 )); then
+            echo 'No EA3500 package manifest found.' >&2
+            find "$out" -maxdepth 1 -type f -printf '%f\n' >&2
+            exit 1
+          fi
+          for pkg in apk-mbedtls luci-app-package-manager luci-i18n-base-zh-cn ip-bridge mwl8k-firmware; do
+            grep -q "^${pkg} -" "${manifests[0]}" || { echo "Missing required package in image manifest: $pkg" >&2; exit 1; }
+          done
+
           (
             cd "$out"
             for image in "${images[@]}"; do sha256sum "${image##*/}"; done
@@ -98,9 +149,11 @@ jobs:
       - name: Upload build outputs (not published as a release)
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: ea3500-openwrt-25.12-luci-${{ github.sha }}
+          name: ea3500-openwrt-25.12-full-candidate-${{ github.sha }}
           path: |
             openwrt/bin/targets/kirkwood/generic/*
             ea3500-images.sha256
+            feed-revisions.txt
+            ea3500-distfeeds.list
           if-no-files-found: error
           retention-days: 14

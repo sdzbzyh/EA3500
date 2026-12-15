@@ -22,9 +22,13 @@
 
 这证明固定源码/config seed 能在标准 Linux 构建环境中完成正式 OpenWrt 构建流程。它**不代表** EA3500 实机已测试或固件可安全刷写。这个已刷入的旧 artifact 是 headless 单 CPU DSA baseline：用户串口确认 `uhttpd` 和 `/www/cgi-bin/luci` 均缺失，浏览器管理页不可用；这是我没有选择 LuCI feed/package 的构建配置遗漏。
 
-## GUI 候选重建
+## 完整功能候选与当前 Actions 状态
 
-已修改配置种子与 Actions workflow：先更新 pinned `openwrt-25.12` LuCI feed，再选入 `luci` Web UI 和 `ip-bridge` DSA VLAN 查看工具，并用 Actions 的 `Verify and checksum` 步骤及镜像尺寸检查验收。新候选仍是官方单 CPU DSA；不应用 dual-CPU 实验 patch。此版本尚未完成构建，不能把旧 headless artifact 当作 GUI 镜像，也不要再次刷入任何 factory 文件。候选构建成功后仍需根据当前设备已经迁移到新布局的事实，单独确认同布局升级/安装路径。
+截至 2026-12-15 UTC，旧 GUI baseline run [#49543430969](https://github.com/sdzbzyh/EA3500/actions/runs/49543430969) 仍在 `Build firmware`，最近一次查询为 `in_progress`；源码/configuration/download 步骤通过。该运行对应提交 `4df9374a552f5ec7e6de87be8c36fced9c5fd4c8`，只包含 LuCI 与 `ip-bridge`，不是下述新要求的完整候选。更新后的 workflow 不会取消它，后续候选在独立 workflow concurrency group 排队/运行。
+
+新配置已准备：LuCI package manager、APK/mBed TLS、简体中文翻译选择及首次启动 UCI 默认语言、全量 OpenWrt feeds 更新并按 [`feeds.lock`](feeds.lock) 固定五个 feed commit 后安装、USB mass-storage/ext4/block-mount、DSA bridge 工具。workflow 将校验 defconfig 保留这些选择，构建后检查 EA3500 factory image 不超 20 MiB 槽上限、manifest 中含包管理器/中文翻译/MWL8K firmware/bridge，并生成镜像 SHA-256；不应用双 CPU 实验 patch。闭源组件评估记录在 [`closed-source-components-zh.md`](../../docs/closed-source-components-zh.md)：旧原厂驱动 ABI 不匹配且没有可验证再分发许可，因此未盲目移植；沿用许可明确的上游 MWL8K 路线。
+
+这只解决了“具备通过匹配官方仓库安装软件的配置基础”，不等于无条件安装任意包。设备只有 64 MiB NAND、双槽各 20 MiB（4 MiB kernel + 16 MiB UBI/rootfs）、64 MiB RAM；overlay 余量有限。候选还没有实测 feed URL/签名更新、在线安装卸载或 USB extroot。文档明确这些边界，且不自动切换 extroot。当前候选未构建和实机验收；保持只做串口/TFTP RAM 启动审查的顺序，不要再次刷写或修改 U-Boot/分区。
 
 ## 之前的本地构建尝试
 

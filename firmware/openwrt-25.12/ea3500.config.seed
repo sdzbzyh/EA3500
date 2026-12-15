@@ -11,8 +11,12 @@ CONFIG_PACKAGE_kmod-mwl8k=y
 CONFIG_PACKAGE_mwl8k-firmware=y
 CONFIG_PACKAGE_wpad-basic-mbedtls=y
 
-# The previous headless baseline omitted LuCI; include the web UI in this build.
+# Full LuCI collection, package manager, and Chinese translations.
 CONFIG_PACKAGE_luci=y
+CONFIG_PACKAGE_luci-app-package-manager=y
+CONFIG_LUCI_LANG_zh_Hans=y
+# OpenWrt 25.12 package manager (APK) with the default mbedTLS backend.
+CONFIG_PACKAGE_apk-mbedtls=y
 # iproute2 bridge tool for inspecting the DSA switch VLAN table.
 CONFIG_PACKAGE_ip-bridge=y
 

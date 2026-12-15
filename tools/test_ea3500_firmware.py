@@ -14,6 +14,10 @@ BASE = ROOT / "firmware" / "openwrt-25.12"
 SEED = BASE / "ea3500.config.seed"
 PATCH = BASE / "experimental" / "ea3500-dual-cpu.patch"
 FRAGMENT = BASE / "experimental" / "ea3500-dual-cpu.config.fragment"
+LUCI_DEFAULT = BASE / "files" / "etc" / "uci-defaults" / "99-luci-zh-cn"
+WORKFLOW = ROOT / ".github" / "workflows" / "ea3500-openwrt-build.yml"
+CLOSED_SOURCE_REVIEW = ROOT / "docs" / "closed-source-components-zh.md"
+FEEDS_LOCK = BASE / "feeds.lock"
 INVENTORY = ROOT / "docs" / "vendor-rootfs-inventory.csv"
 
 
@@ -49,6 +53,9 @@ def main() -> int:
         "CONFIG_PACKAGE_mwl8k-firmware": "y",
         "CONFIG_PACKAGE_wpad-basic-mbedtls": "y",
         "CONFIG_PACKAGE_luci": "y",
+        "CONFIG_PACKAGE_luci-app-package-manager": "y",
+        "CONFIG_LUCI_LANG_zh_Hans": "y",
+        "CONFIG_PACKAGE_apk-mbedtls": "y",
         "CONFIG_PACKAGE_ip-bridge": "y",
         "CONFIG_PACKAGE_kmod-usb-storage": "y",
         "CONFIG_PACKAGE_kmod-fs-ext4": "y",
@@ -60,7 +67,23 @@ def main() -> int:
                                         "CONFIG_DEFAULT_wifi_country",
                                         "CONFIG_PACKAGE_ap8x")),
             "experimental bonding, forced country, or vendor driver leaked into default seed")
-    print("PASS: default image selects EA3500 profile + MWL8K + LuCI, without lab-only settings")
+    require(LUCI_DEFAULT.is_file() and LUCI_DEFAULT.stat().st_mode & 0o111,
+            "first-boot Simplified Chinese LuCI default is missing or not executable")
+    require("zh_cn" in LUCI_DEFAULT.read_text(encoding="utf-8"),
+            "first-boot LuCI default does not select zh_cn")
+    feed_rows = [line.split() for line in FEEDS_LOCK.read_text(encoding="utf-8").splitlines()
+                 if line.strip() and not line.lstrip().startswith("#")]
+    require({row[0] for row in feed_rows} == {"packages", "luci", "routing", "telephony", "video"}
+            and all(len(row) == 2 and re.fullmatch(r"[0-9a-f]{40}", row[1]) for row in feed_rows),
+            "all standard package feeds must be pinned to full commit hashes")
+    workflow = WORKFLOW.read_text(encoding="utf-8")
+    for marker in ["./scripts/feeds update -a", "./scripts/feeds install -a",
+                   "feeds.lock", "repositories.d/distfeeds.list", "cancel-in-progress: false",
+                   "CONFIG_LUCI_LANG_zh_Hans=y",
+                   "CONFIG_PACKAGE_apk-mbedtls=y"]:
+        require(marker in workflow, f"build workflow missing full-feature guard {marker!r}")
+    require(CLOSED_SOURCE_REVIEW.is_file(), "closed-source component assessment is missing")
+    print("PASS: LuCI package manager, APK, Chinese defaults/translations, and feed setup are selected")
 
     patch_text = PATCH.read_text(encoding="utf-8")
     require(patch_text.count("--- a/") == 1 and patch_text.count("+++ b/") == 1,

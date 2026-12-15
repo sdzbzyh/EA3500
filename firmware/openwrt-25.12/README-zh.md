@@ -24,7 +24,7 @@ GitHub 上还找到一个 EA3500 自定义 OpenWrt 构建仓库 [KazuDante89/EA3
 
 ## 构建配置
 
-配置种子在本目录的 [`ea3500.config.seed`](ea3500.config.seed)。它选择官方 EA3500 profile、Marvell 8366 无线驱动/固件、WPA、LuCI Web 管理界面及 USB 存储基础包；构建前需从固定 `openwrt-25.12` feed 安装 LuCI。无线/DSA/GPIO 等官方设备包也会由 profile 自动带入。种子没有把 country 锁为 FCC/US；原厂解构显示区域来自 SKU 并对应不同信道/功率表，设备首次配置应按其实际使用地区设定。原厂表不能直接交给 MWL8K，详见 [`原厂 rootfs 分析`](../../docs/vendor-rootfs-analysis-zh.md)。已刷入的旧 artifact 未包含 LuCI；新 GUI 候选未验收前不要再次刷写。
+配置种子在本目录的 [`ea3500.config.seed`](ea3500.config.seed)。完整候选选择官方 EA3500 profile、MWL8K/WPA、LuCI、APK/mBed TLS、LuCI 包管理器、简体中文翻译、DSA bridge 工具及 USB/ext4/block-mount 存储组件。构建 workflow 更新所有标准官方 feeds，随后按 [`feeds.lock`](feeds.lock) 固定五个 feed 的 commit 再安装；具体版本随 artifact 附带。LuCI 首启默认通过 UCI defaults 固定为简体中文。无线/DSA/GPIO 等官方设备包也会由 profile 自动带入。种子没有把 country 锁为 FCC/US；原厂解构显示区域来自 SKU 并对应不同信道/功率表，设备首次配置应按其实际使用地区设定。原厂表不能直接交给 MWL8K，详见 [`原厂 rootfs 分析`](../../docs/vendor-rootfs-analysis-zh.md)及[闭源组件评估](../../docs/closed-source-components-zh.md)。正在刷入设备的旧固件和之前 GUI baseline 都不能代表此完整候选；新 artifact 未构建、审核且 RAM 启动验收前不要再次刷写。
 
 在可联网的 Linux 构建机上：
 
@@ -32,17 +32,31 @@ GitHub 上还找到一个 EA3500 自定义 OpenWrt 构建仓库 [KazuDante89/EA3
 git clone --branch openwrt-25.12 https://github.com/openwrt/openwrt.git openwrt-ea3500
 cd openwrt-ea3500
 git checkout efb7da7b6ce701bfc4230a4bf576e9fa060925cc
-./scripts/feeds update luci
-./scripts/feeds install -a -p luci
+./scripts/feeds update -a
+while read -r feed revision; do
+  [[ -z "$feed" || "$feed" == \#* ]] && continue
+  git -C "feeds/$feed" checkout --detach "$revision"
+done < /path/to/EA3500/firmware/openwrt-25.12/feeds.lock
+./scripts/feeds install -a
 cp /path/to/EA3500/firmware/openwrt-25.12/ea3500.config.seed .config
+mkdir -p files
+cp -a /path/to/EA3500/firmware/openwrt-25.12/files/. files/
 make defconfig
 # 确认 profile、LuCI 和驱动选择没有被 defconfig 丢弃：
-grep -E 'TARGET_kirkwood|mwl8k|wpad-basic|PACKAGE_luci|usb-storage|fs-ext4|block-mount' .config
+grep -E 'TARGET_kirkwood|mwl8k|wpad-basic|PACKAGE_luci|LUCI_LANG_zh_Hans|PACKAGE_apk|ip-bridge|usb-storage|fs-ext4|block-mount' .config
 make download
 make -j"$(nproc)" V=s
 ```
 
 构建后先检查 `bin/targets/kirkwood/generic/` 中目标设备的 factory/initramfs/sysupgrade 制品、元数据和 SHA-256；确认内核压到 profile 规定的 4 MiB 内、UBI/rootfs 没有超出目标分区。`ea3500.config.seed` 是种子而不是固件文件；当前仓库没有放入构建出的二进制镜像。当前构建尝试及复核结果见 [`BUILD-STATUS.md`](BUILD-STATUS.md)。
+
+## 在线安装软件与实际容量边界
+
+本候选显式选入 APK（mbedTLS 后端）、LuCI package manager，以及 USB mass-storage、ext4、block-mount 支持；构建也更新/安装默认配置的 OpenWrt feeds。正常联网且 feeds 与镜像版本/签名匹配时，可通过 LuCI/APK 从**对应版本的官方仓库**按需安装仓库提供的兼容软件包。构建完成后仍须实际核对 `repositories`/feed URL、签名校验、`apk update` 和一次安全的软件包安装/卸载；不能只因界面出现包管理器就声称在线仓库已验证。
+
+“任意软件包”不可能由这台设备无条件保证：包须存在于可访问仓库、匹配 ARMv5/内核 ABI/依赖并有足够空间；自定义 package feed 需要自行维护并验证签名。EA3500 只有 64 MiB NAND，官方新布局每个启动槽约 20 MiB，其中 4 MiB 内核 + 16 MiB UBI/rootfs；双槽不能当成一个 40 MiB 根文件系统，SquashFS 可写 overlay 更小且随实际镜像体积变化。64 MiB RAM 也限制大型服务。包安装到 overlay 会很快耗尽空间，安装内核模块尤其必须与正在运行的精确固件构建匹配。
+
+因此配置已保留 USB2 存储与 ext4/block-mount 基础，为外接 USB 存储扩展空间/后续 extroot 做准备；但**本候选尚未自动迁移 overlay 到 USB，也未在设备实测 extroot 或任意包安装**。先审查构建后的 rootfs/overlay 余量。若要大量装包，先用兼容的 USB extroot 并确认断电/拔盘恢复方案，再安装；不要通过覆盖 squashfs 或扩大刷写分区来“腾空间”。
 
 ## 设备验收顺序
 
