@@ -1,0 +1,17 @@
+# OpenWrt 25.12 seed for the official Linksys EA3500 (Audi) profile.
+# After copying to the OpenWrt tree as .config, run: make defconfig
+CONFIG_TARGET_kirkwood=y
+CONFIG_TARGET_kirkwood_generic=y
+CONFIG_TARGET_kirkwood_generic_DEVICE_linksys_ea3500=y
+
+# Explicitly pin the wireless driver and its Marvell firmware dependency.
+# The official device profile already selects these, but keeping them here
+# makes the intent visible and guards against accidental package removal.
+CONFIG_PACKAGE_kmod-mwl8k=y
+CONFIG_PACKAGE_mwl8k-firmware=y
+CONFIG_PACKAGE_wpad-basic-mbedtls=y
+
+# Basic USB storage support for the router's USB 2.0 host port.
+CONFIG_PACKAGE_kmod-usb-storage=y
+CONFIG_PACKAGE_kmod-fs-ext4=y
+CONFIG_PACKAGE_block-mount=y

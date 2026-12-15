@@ -1,0 +1,40 @@
+From: EA3500 firmware investigation
+Subject: [EXPERIMENTAL] kirkwood: expose EA3500 switch CPU port 6
+
+The original board configuration brings up both Marvell 88E6171 CPU links:
+LAN ports use CPU port 5 and WAN uses CPU port 6. The current upstream DTS
+only declares CPU port 5 and disables eth1/port 6. Linux DSA 6.12 supports
+multiple CPU ports and the mv88e6xxx driver supports LAG offload on devices
+with Global 2 registers; this patch only exposes the second link for testing.
+
+This does not configure a usable LAG or prove higher throughput. Keep it out
+of production images until an EA3500 has been tested over serial/TFTP for
+port mapping, link stability, failover and routed/bridged throughput.
+
+--- a/target/linux/kirkwood/files/arch/arm/boot/dts/marvell/kirkwood-ea3500.dts
++++ b/target/linux/kirkwood/files/arch/arm/boot/dts/marvell/kirkwood-ea3500.dts
+@@ -134,0 +135,10 @@
++
++			port@6 {
++				reg = <6>;
++				phy-mode = "rgmii-id";
++				ethernet = <&eth1port>;
++				fixed-link {
++					speed = <1000>;
++					full-duplex;
++				};
++			};
+@@ -231,3 +241 @@
+-/* eth1 is connected to the switch at port 6. However DSA only supports a
+- * single CPU port. This port is disabled to avoid confusion.
+- */
++/* Expose the second switch CPU link for the optional dual-conduit test. */
+@@ -235 +243,7 @@
+-	status = "disabled";
++	status = "okay";
++
++	ethernet1-port@0 {
++		speed = <1000>;
++		duplex = <1>;
++		phy-mode = "rgmii";
++	};

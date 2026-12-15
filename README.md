@@ -1,1 +1,20 @@
-# EA3500
+# Linksys EA3500 固件取证与适配
+
+仓库保存 EA3500 原厂 NAND 分区备份、串口日志及一次旧版 OpenWrt 临时启动记录。经过进一步上游检索，当前适配基线已改为 **OpenWrt 25.12 官方 `linksys_ea3500` 设备 profile**，而不是备份/测试用的 OpenWrt 23.05.5 initramfs。
+
+## 当前判断
+
+- OpenWrt 上游 25.12 为 EA3500 提供了专用 Kirkwood profile（Linux 6.12），包含 MWL8K 无线驱动及固件依赖、WPA、GPIO 和 Marvell DSA 交换机支持。
+- 原设备日志中的 `11ab:2a41`、`11ab:2a42` PCI 无线设备由 MWL8K 驱动支持。旧版临时镜像未出现 Wi-Fi 驱动，不能据此断定新 profile 不支持无线。
+- 官方 profile 改用 4 MiB 内核和槽内 +4 MiB rootfs，当前设备仍是 3 MiB 读内核、+3 MiB rootfs 的旧布局；上游注明迁移需调整 U-Boot 两个启动命令并使用 factory-style 镜像。**不能直接普通 sysupgrade 或盲刷。**
+- 已准备可复现的 25.12 配置种子和适配/安全步骤：[`firmware/openwrt-25.12/README-zh.md`](firmware/openwrt-25.12/README-zh.md)、[`ea3500.config.seed`](firmware/openwrt-25.12/ea3500.config.seed)。GitHub Actions baseline 构建流程见 [工作流说明](docs/github-actions-build-zh.md)。
+- 原厂 JFFS2 rootfs 已离线解构；主/备用系统版本不同；原厂 Wi-Fi 使用旧私有驱动和 FCC/CE 区域表。历史 OpenWrt 还证实原厂用 CPU port 5 承载 LAN VLAN、port 6 承载 WAN VLAN；已准备非默认的双 CPU 链路实验补丁。拆解结论见 [`原厂 rootfs 适配分析`](docs/vendor-rootfs-analysis-zh.md)，实验详情见 [`双 CPU 链路实验`](firmware/openwrt-25.12/experimental/README-zh.md)。
+- 分区审计还发现主槽备份载荷 CRC 与 uImage 头不匹配，清单所列完整 64 MiB dump 缺失。迁移前需重新做 ECC 修正读取并准备串口/TFTP 救援。
+
+## 只读复核
+
+```sh
+python3 tools/audit_backup.py
+```
+
+这只检查仓库文件和布局，不会验证设备 Wi-Fi，也不会写 flash。

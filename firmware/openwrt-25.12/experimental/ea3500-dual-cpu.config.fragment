@@ -1,0 +1,3 @@
+# Optional only: pair with ea3500-dual-cpu.patch for lab testing.
+# Do not merge into the production seed before validating the device.
+CONFIG_PACKAGE_kmod-bonding=y

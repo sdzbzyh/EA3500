@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Offline consistency checks for the EA3500 OpenWrt adaptation work package."""
+from __future__ import annotations
+
+import argparse
+import csv
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = ROOT / "firmware" / "openwrt-25.12"
+SEED = BASE / "ea3500.config.seed"
+PATCH = BASE / "experimental" / "ea3500-dual-cpu.patch"
+FRAGMENT = BASE / "experimental" / "ea3500-dual-cpu.config.fragment"
+INVENTORY = ROOT / "docs" / "vendor-rootfs-inventory.csv"
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def parse_config(path: Path) -> dict[str, str]:
+    result: dict[str, str] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        key, sep, value = line.partition("=")
+        require(bool(sep), f"malformed config line in {path.name}: {line!r}")
+        result[key] = value
+    return result
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--openwrt-tree", type=Path,
+                        help="optional clean OpenWrt 25.12 checkout; dry-run experimental patch")
+    args = parser.parse_args()
+
+    cfg = parse_config(SEED)
+    required = {
+        "CONFIG_TARGET_kirkwood": "y",
+        "CONFIG_TARGET_kirkwood_generic": "y",
+        "CONFIG_TARGET_kirkwood_generic_DEVICE_linksys_ea3500": "y",
+        "CONFIG_PACKAGE_kmod-mwl8k": "y",
+        "CONFIG_PACKAGE_mwl8k-firmware": "y",
+        "CONFIG_PACKAGE_wpad-basic-mbedtls": "y",
+        "CONFIG_PACKAGE_kmod-usb-storage": "y",
+        "CONFIG_PACKAGE_kmod-fs-ext4": "y",
+        "CONFIG_PACKAGE_block-mount": "y",
+    }
+    for key, value in required.items():
+        require(cfg.get(key) == value, f"default seed missing/wrong {key}={value}")
+    require(not any(k in cfg for k in ("CONFIG_PACKAGE_kmod-bonding",
+                                        "CONFIG_DEFAULT_wifi_country",
+                                        "CONFIG_PACKAGE_ap8x")),
+            "experimental bonding, forced country, or vendor driver leaked into default seed")
+    print("PASS: default image selects EA3500 profile + upstream MWL8K, without lab-only settings")
+
+    patch_text = PATCH.read_text(encoding="utf-8")
+    require(patch_text.count("--- a/") == 1 and patch_text.count("+++ b/") == 1,
+            "experimental patch must touch exactly one file")
+    required_patch_text = [
+        "kirkwood-ea3500.dts", "port@6", "reg = <6>;",
+        "ethernet = <&eth1port>;", "ethernet1-port@0 {", 'status = "okay";',
+        'phy-mode = "rgmii-id";', 'phy-mode = "rgmii";',
+    ]
+    for text in required_patch_text:
+        require(text in patch_text, f"experimental patch missing {text!r}")
+    for forbidden in ["partition@", 'label = "syscfg"', 'label = "u-boot"',
+                      "CONFIG_TARGET_", "mtd write", "nand erase"]:
+        require(forbidden not in patch_text, f"unsafe/unrelated content in experimental patch: {forbidden}")
+    lab_cfg = parse_config(FRAGMENT)
+    require(lab_cfg == {"CONFIG_PACKAGE_kmod-bonding": "y"},
+            "experimental config fragment must only add bonding")
+    require("CONFIG_PACKAGE_kmod-bonding" not in cfg,
+            "bonding must remain opt-in, outside the default image")
+    print("PASS: dual-CPU change is isolated as an opt-in DTS patch + bonding fragment")
+
+    with INVENTORY.open("r", encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    require(len(rows) >= 20, "sanitized rootfs inventory unexpectedly incomplete")
+    versions = {r["slot"]: r["rootfs_version"] for r in rows}
+    require(versions.get("rootfs1") == "1.1.39.145204", "rootfs1 version mismatch")
+    require(versions.get("rootfs2") == "1.0.30.126544", "rootfs2 version mismatch")
+    require(any(r["path"] == "modules/2.6.35.8/ap8x.ko" for r in rows),
+            "legacy wireless module absent from findings inventory")
+    require(not any(re.search(r"(?i)\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\b|\b[0-9a-f]{32}\b", ",".join(r.values()))
+                    for r in rows), "possible device-unique value in rootfs inventory")
+    print("PASS: inventory preserves useful rootfs metadata without device secrets or binary payloads")
+
+    if args.openwrt_tree:
+        expected = args.openwrt_tree / "target/linux/kirkwood/files/arch/arm/boot/dts/marvell/kirkwood-ea3500.dts"
+        require(expected.is_file(), f"not an OpenWrt tree with expected EA3500 DTS: {expected}")
+        result = subprocess.run(
+            ["patch", "--dry-run", "--batch", "-p1", "-d", str(args.openwrt_tree)],
+            input=patch_text, text=True, capture_output=True, check=False,
+        )
+        if result.returncode:
+            raise AssertionError("patch dry-run failed:\n" + result.stdout + result.stderr)
+        print("PASS: experimental patch applies cleanly to the supplied upstream source tree")
+    else:
+        print("SKIP: source-tree patch dry-run (pass --openwrt-tree PATH to run it)")
+
+    print("PASS: offline EA3500 firmware-work consistency checks")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (AssertionError, OSError, csv.Error) as exc:
+        print(f"FAIL: {exc}", file=sys.stderr)
+        sys.exit(1)

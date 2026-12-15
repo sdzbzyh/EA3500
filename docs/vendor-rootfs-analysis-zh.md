@@ -1,0 +1,60 @@
+# 原厂 rootfs 解构：哪些能转成 OpenWrt 适配
+
+## 做了什么
+
+对分区备份中的两个 rootfs JFFS2 镜像做了离线文件系统提取，仅查看路径、版本、脚本逻辑和少量非设备专属元数据；提取目录留在临时目录，没有把原厂 rootfs、驱动或固件二进制复制进仓库。
+
+| 槽 | 提取到的版本 | 构建时间 | 结论 |
+|---|---|---|---|
+| rootfs1（当前主槽） | `1.1.39.145204` | 2012-11-14 | 主系统较新，日志也显示从此槽启动 |
+| rootfs2（备用槽） | `1.0.30.126544` | 2011-12-24 | 是较早的恢复/备用系统，并非主槽的同版本镜像；应珍惜保留 |
+
+两槽都含有原厂 Marvell Wi-Fi 组件、相同的 FCC/CE 区域功率表和大量 Linksys 用户态服务。两版 `ap8x.ko` 与 `mod_bdutil.ko` 二进制则不同；配套的 MWL8366 固件文件相同。精选文件大小、版本和差异摘要已保存为 [`vendor-rootfs-inventory.csv`](vendor-rootfs-inventory.csv)，原始二进制没有复制进仓库。
+
+## 可用于适配的原厂证据
+
+### 1. 双频无线：已把正确上游驱动纳入构建配置
+
+原厂主槽含旧内核模块 `ap8x.ko`、MWL8366 固件文件及辅助固件；启动脚本将 2.4 GHz/5 GHz 功率表交给 `ap8x.ko`，日志显示两个 radio 都启动。模块是为 Linux 2.6.35.8 构建，**不能直接装入 Linux 6.12**，也不应把原厂二进制打包进新系统。
+
+当前可行的适配不是搬运 `ap8x.ko`，而是选择 OpenWrt 25.12 EA3500 官方 profile：其 `kmod-mwl8k` PCI ID 表支持设备日志中的两个 ID，并依赖上游 `mwl8k-firmware`（MWL8366 固件）。这项来自原厂的硬件识别已经反映到 [`ea3500.config.seed`](../firmware/openwrt-25.12/ea3500.config.seed)。实际射频、EEPROM 和天线测试仍未做。
+
+### 2. FCC/CE 表是区域限制线索，不是可直接复制的 OpenWrt 校准文件
+
+原厂 rootfs 有 `24G_power_table_FCC/CE`、`5G_power_table_FCC/CE`。初始化脚本从产品 SKU/region 配置选择区域和可用信道，随后通过厂商私有 `iwpriv` 命令设置 region code、加载对应功率表。说明板子具有区域差异，不能不加区分地给所有 EA3500 强制 FCC 信道/功率。
+
+这些表的格式及应用接口属于旧版 `ap8x.ko` 私有约定；OpenWrt MWL8K 走 mac80211/cfg80211 与其固件/EEPROM 处理流程，直接复制表格并不能让它生效，擅自转换还可能产生超出当地法规的发射功率。**安全适配方式**：保留区域配置能力、不在通用镜像写入某一个国家；首次配置由用户按实际销售地区设置 country/regulatory domain，再实测各频段。原厂表只作为核对 SKU/可用信道范围的参考，不作为发射功率写入源。
+
+### 3. 板级 GPIO/按钮/LED：上游已覆盖基础项，还有可核实的扩展项
+
+原厂系统通过 `mod_bdutil.ko` 暴露板卡、GPIO、按钮、LED、PWM LED 与 EEPROM 接口；服务脚本使用它控制电源和背面端口灯。上游 EA3500 DTS 已描述 WPS/Reset 按钮及正面电源 LED，因此这些基本控制不需移植原厂模块。
+
+原厂的背部 LED 控制仍可作为补充适配线索，但 `bdutil` 是专有内核模块；应先获得每个 LED 对应的 GPIO/极性，再用标准 DTS `gpio-leds`/OpenWrt LED trigger 重做，不能将 `mod_bdutil.ko` 塞进新内核。当前没有足够证据安全地给其他 LED 指派 GPIO。
+
+### 4. 交换机：原厂启用两个 CPU 链路，上游只用一个，是可验证的性能/拓扑差异
+
+原厂串口日志显示 Marvell 88E6171 的 CPU port 5 和 6 都以 1 Gbps 全双工初始化。进一步检索 OpenWrt 官方历史后，发现 2015 年的 swconfig 配置明确把 LAN 口 0–3 + CPU port 5 放进 LAN VLAN，把 WAN 口 4 + CPU port 6 放进 WAN VLAN；2020 年从 swconfig 转到 DSA 时，改为只声明 port 5 并禁用 `eth1`/port 6。也就是说，原厂双链路的价值不只是“多一条千兆线”，它曾用于把 LAN 与 WAN 流量送到不同 CPU 端口。
+
+Linux 6.12 DSA 已有多 CPU/conduit 和 LAG 机制，mv88e6xxx 也实现 LAG offload；但当前 88E6171 DSA ops 没有 per-user-port `port_change_conduit` 回调。只加 port 6 不会自动恢复旧的 LAN/WAN 路径分配。为将此线索变成可检验的定制适配，我准备了 [`实验 DTS 补丁`](../firmware/openwrt-25.12/experimental/ea3500-dual-cpu.patch) 和 [`受控测试计划`](../firmware/openwrt-25.12/experimental/README-zh.md)：仅暴露第二个 CPU 端口，另附可选 bonding 模块配置。补丁对 25.12 上游 DTS 已通过 `patch --dry-run`，但还未编译或实机验证；它不属于默认固件，也不能单独用于刷写。
+
+### 5. 双槽和每台设备的 syscfg：保留数据，不把原厂状态灌入新镜像
+
+主/备用 rootfs 版本不同；U-Boot 环境、syscfg 还保存设备唯一网络标识、地区和用户设置。它们应作为恢复与校准证据单独保留，不得复制到可分发的 OpenWrt 镜像。迁移时按 OpenWrt 官方 25.12 compat version 3.0 步骤处理双槽及启动长度，见 [`固件构建/迁移说明`](../firmware/openwrt-25.12/README-zh.md)。
+
+### 6. 厂商用户态功能：提取可借鉴的功能，不搬整套 Cisco/Linksys 运行时
+
+rootfs 还包含原厂 JNAP 管理界面、`syscfg`/`sysevent` 服务框架、访客 Wi-Fi、家长控制、QoS、USB 文件共享等程序。它们是围绕原厂服务总线和配置数据库编写的旧版系统组件；rootfs 使用旧 glibc，与 OpenWrt/musl 用户态不兼容。把网页、动态库或 init 脚本整包复制进新镜像，既不能得到可维护的 OpenWrt 服务，也会带入过时的攻击面。
+
+可迁移的是用户可见功能的需求，再使用 OpenWrt 原生 UCI/ubus/LuCI、WPA/guest network、QoS、USB 文件系统/共享服务等重新实现。EA3500 的 NAND/RAM 资源有限，应按实际用途选择，而不是照搬原厂所有常驻服务。
+
+## 已落实与候选适配清单
+
+| 原厂发现 | 处理方式 | 状态 |
+|---|---|---|
+| 两个 PCI 无线 ID 对应 MWL8366 | 25.12 EA3500 profile + `kmod-mwl8k` + 依赖固件 | 已写入构建种子；待编译和实机验收 |
+| FCC/CE 区域表由 SKU 选择 | 通用镜像不写死国家；按用户所在地配置 OpenWrt regulatory domain | 写入适配说明；尚未做板上测试 |
+| WPS/Reset、power LED | 使用上游 DTS，不复用 `bdutil` | 上游已有；需实测每项 GPIO |
+| 背面 LED | 反向确认 GPIO/极性后用 DTS/LED trigger 重写 | 待硬件映射，不移植闭源模块 |
+| LAN VLAN 用 CPU port 5、WAN VLAN 用 CPU port 6（2015 上游 swconfig 依据） | 已准备双链路实验 patch，研究 6.12 DSA conduit LAG；比较单流/多流和拔线回退 | 补丁 dry-run 通过，未编译/实测；不并入默认 DTS |
+| 设备唯一 syscfg/无线校准 | 单独备份，不打包或跨设备迁移 | 明确禁止写入通用固件 |
+| `ap8x.ko` 与配套旧固件 | 使用上游 MWL8K 驱动/固件，不复用 2.6.35.8 二进制 | 已落实到构建选择 |

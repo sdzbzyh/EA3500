@@ -1,0 +1,23 @@
+slot,rootfs_version,build_date,files,dirs,path,size_bytes,comparison
+rootfs1,1.1.39.145204,2012-11-14 10:57,2080,194,version,14,
+rootfs1,1.1.39.145204,2012-11-14 10:57,2080,194,builddate,16,
+rootfs1,1.1.39.145204,2012-11-14 10:57,2080,194,buildrev,6,
+rootfs1,1.1.39.145204,2012-11-14 10:57,2080,194,24G_power_table_FCC,805,
+rootfs1,1.1.39.145204,2012-11-14 10:57,2080,194,24G_power_table_CE,953,
+rootfs1,1.1.39.145204,2012-11-14 10:57,2080,194,5G_power_table_FCC,671,
+rootfs1,1.1.39.145204,2012-11-14 10:57,2080,194,5G_power_table_CE,296,
+rootfs1,1.1.39.145204,2012-11-14 10:57,2080,194,modules/2.6.35.8/ap8x.ko,586768,different from rootfs2 binary
+rootfs1,1.1.39.145204,2012-11-14 10:57,2080,194,modules/2.6.35.8/88W8366.bin,105708,identical to rootfs2 by SHA-256
+rootfs1,1.1.39.145204,2012-11-14 10:57,2080,194,modules/2.6.35.8/hlpimage_W8366.bin,2476,identical to rootfs2 by SHA-256
+rootfs1,1.1.39.145204,2012-11-14 10:57,2080,194,modules/2.6.35.8/mod_bdutil.ko,24556,
+rootfs2,1.0.30.126544,2011-12-24 02:40,1546,79,version,14,
+rootfs2,1.0.30.126544,2011-12-24 02:40,1546,79,builddate,16,
+rootfs2,1.0.30.126544,2011-12-24 02:40,1546,79,buildrev,6,
+rootfs2,1.0.30.126544,2011-12-24 02:40,1546,79,24G_power_table_FCC,805,identical to rootfs1 by SHA-256
+rootfs2,1.0.30.126544,2011-12-24 02:40,1546,79,24G_power_table_CE,953,identical to rootfs1 by SHA-256
+rootfs2,1.0.30.126544,2011-12-24 02:40,1546,79,5G_power_table_FCC,671,identical to rootfs1 by SHA-256
+rootfs2,1.0.30.126544,2011-12-24 02:40,1546,79,5G_power_table_CE,296,identical to rootfs1 by SHA-256
+rootfs2,1.0.30.126544,2011-12-24 02:40,1546,79,modules/2.6.35.8/ap8x.ko,586776,different from rootfs1 binary
+rootfs2,1.0.30.126544,2011-12-24 02:40,1546,79,modules/2.6.35.8/88W8366.bin,105708,identical to rootfs1 by SHA-256
+rootfs2,1.0.30.126544,2011-12-24 02:40,1546,79,modules/2.6.35.8/hlpimage_W8366.bin,2476,identical to rootfs1 by SHA-256
+rootfs2,1.0.30.126544,2011-12-24 02:40,1546,79,modules/2.6.35.8/mod_bdutil.ko,23252,different from rootfs1 binary

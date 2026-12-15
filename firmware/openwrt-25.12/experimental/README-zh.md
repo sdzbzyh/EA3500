@@ -1,0 +1,36 @@
+# EA3500 双 CPU 交换机链路实验（不要用于量产镜像）
+
+这是从原厂解构与上游历史中得到的一个针对性增强实验，不属于默认构建。
+
+## 为什么要试
+
+- 原厂启动日志报告 Marvell 88E6171 的 CPU port 5 与 port 6 都以千兆全双工初始化。
+- 更关键的是，OpenWrt 2015 年 swconfig 配置明确把 LAN 口 0–3 和 CPU port 5 放入 LAN VLAN；WAN 口 4 和 CPU port 6 放入独立 WAN VLAN。
+- OpenWrt 2020 年切换到 DSA 后，只声明 CPU port 5 并禁用连接 port 6 的 `eth1`。当前 DTS 留有单 CPU 口的旧注释。
+- Linux 6.12 DSA 文档已描述多 CPU/conduit 与 LAG；mv88e6xxx 对支持 Global 2 的芯片实现 LAG offload，88E6171 的设备信息包含该寄存器组。
+
+这证明第二条链路曾用于原厂独立 LAN/WAN 数据路径，也说明上游当前未利用它。它**不证明**启用后会提高实际路由吞吐：EA3500 的单核 800 MHz CPU 可能先成为瓶颈；单条连接也不会因双链路变成 2 Gbps。测试目标应是多流聚合吞吐、路径隔离和故障恢复。
+
+## 包含的文件
+
+- `ea3500-dual-cpu.patch`：只在实验 DTS 中把 switch port 6 / Kirkwood `eth1` 暴露为第二 CPU 链路。
+- `ea3500-dual-cpu.config.fragment`：可选地加入 Linux bonding 模块；不要并入默认 `ea3500.config.seed`。
+
+补丁已针对固定的 OpenWrt 25.12 EA3500 DTS 做 `patch --dry-run`，但**没有编译 DTB，也没有设备实测**。补丁不是刷机文件。
+
+## 受控实验步骤
+
+1. 用串口/TFTP 启动仅含补丁的 initramfs；先确认 DSA 能注册、port 5/6 和 `eth0`/`eth1` 均能以 1 Gbps 起链路，现有 LAN/WAN 配置及网络救援仍可用。
+2. 先不设 bond，抓取 `ip -d link`、`bridge fdb show`、`bridge vlan show` 和 switch/CPU 端口计数，确认基线与 CPU port 的实际关联。
+3. 再单独测试 DSA conduit LAG（bonding hash 模式）是否能被 netifd、DSA core 与 88E6171 一致接受；检查驱动没有 `LAG offload` 错误，确认两条物理链路都承载多流流量。不要预设 802.3ad/LACP 可用。
+4. 做单链路拔插、重启、LAN/WAN 隔离、NAT/bridge 多流吞吐、丢包/CPU 占用和持续运行测试。单流上限按单链路评估。
+5. 只有实机证明较官方单 CPU 方案有收益且无隔离/稳定性回归，才把这一变体升级为独立、明确标注的设备 profile；否则保持官方默认 DTS。
+
+DTS 单独加入两个 CPU port 并不会自动把 LAN/WAN 分别绑定到不同 conduit。当前 mv88e6171 DSA ops 没有显式 per-user-port `port_change_conduit` 回调；因此不能只改 DTS 就宣称恢复了原厂 LAN/WAN 双路径。实验阶段应重点确认 conduit/LAG 是否可配置，以及 88E6171 CPU 端口组合是否可硬件 offload。
+
+## 上游历史/内核依据
+
+- [2015 swconfig LAN/WAN VLAN 分流](https://github.com/openwrt/openwrt/commit/34f6c6fc3809e3a5ecaf7698b048741d1792ba2b)
+- [2020 Kirkwood 从 swconfig 转到 DSA，并禁用 eth1](https://github.com/openwrt/openwrt/commit/4fd7e539e4f90128bdd7cb71c729a4b32f5de86e)
+- [Linux 6.12 DSA 多 CPU/conduit 与 LAG 文档](https://github.com/torvalds/linux/blob/v6.12/Documentation/networking/dsa/dsa.rst)
+- [Linux 6.12 mv88e6xxx 88E6171 与 LAG 实现](https://github.com/torvalds/linux/blob/v6.12/drivers/net/dsa/mv88e6xxx/chip.c)
