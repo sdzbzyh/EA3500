@@ -48,6 +48,8 @@ def main() -> int:
         "CONFIG_PACKAGE_kmod-mwl8k": "y",
         "CONFIG_PACKAGE_mwl8k-firmware": "y",
         "CONFIG_PACKAGE_wpad-basic-mbedtls": "y",
+        "CONFIG_PACKAGE_luci": "y",
+        "CONFIG_PACKAGE_ip-bridge": "y",
         "CONFIG_PACKAGE_kmod-usb-storage": "y",
         "CONFIG_PACKAGE_kmod-fs-ext4": "y",
         "CONFIG_PACKAGE_block-mount": "y",
@@ -58,7 +60,7 @@ def main() -> int:
                                         "CONFIG_DEFAULT_wifi_country",
                                         "CONFIG_PACKAGE_ap8x")),
             "experimental bonding, forced country, or vendor driver leaked into default seed")
-    print("PASS: default image selects EA3500 profile + upstream MWL8K, without lab-only settings")
+    print("PASS: default image selects EA3500 profile + MWL8K + LuCI, without lab-only settings")
 
     patch_text = PATCH.read_text(encoding="utf-8")
     require(patch_text.count("--- a/") == 1 and patch_text.count("+++ b/") == 1,

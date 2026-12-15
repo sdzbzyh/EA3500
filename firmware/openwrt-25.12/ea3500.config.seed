@@ -11,6 +11,11 @@ CONFIG_PACKAGE_kmod-mwl8k=y
 CONFIG_PACKAGE_mwl8k-firmware=y
 CONFIG_PACKAGE_wpad-basic-mbedtls=y
 
+# The previous headless baseline omitted LuCI; include the web UI in this build.
+CONFIG_PACKAGE_luci=y
+# iproute2 bridge tool for inspecting the DSA switch VLAN table.
+CONFIG_PACKAGE_ip-bridge=y
+
 # Basic USB storage support for the router's USB 2.0 host port.
 CONFIG_PACKAGE_kmod-usb-storage=y
 CONFIG_PACKAGE_kmod-fs-ext4=y

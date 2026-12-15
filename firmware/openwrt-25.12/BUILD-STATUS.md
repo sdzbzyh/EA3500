@@ -20,7 +20,11 @@
 - Workflow 有一条非阻塞 Node.js 20 弃用 annotation：当前使用的 checkout/upload-artifact v4 由 runner 强制运行在 Node.js 24；整个 job 仍 `success`。后续维护 workflow 时可升级到官方 v7 actions 消除该提示。
 - Arena sandbox 本身仍因 OpenWrt/kernel 源码镜像出站限制而无法完成同一编译。尝试从 Actions 下载 artifact 时，GH CLI 重定向到 sandbox 不可访问的临时 blob 存储域名，故镜像未复制回本地 workspace；Actions 上传成功，artifact 可从 GitHub 页面取回。
 
-这证明固定源码/config seed 能在标准 Linux 构建环境中完成正式 OpenWrt 构建流程。它**不代表** EA3500 实机已测试或固件可安全刷写。当前构建是官方默认单 CPU DSA baseline，不包含实验性的 dual-CPU patch/bonding。
+这证明固定源码/config seed 能在标准 Linux 构建环境中完成正式 OpenWrt 构建流程。它**不代表** EA3500 实机已测试或固件可安全刷写。这个已刷入的旧 artifact 是 headless 单 CPU DSA baseline：用户串口确认 `uhttpd` 和 `/www/cgi-bin/luci` 均缺失，浏览器管理页不可用；这是我没有选择 LuCI feed/package 的构建配置遗漏。
+
+## GUI 候选重建
+
+已修改配置种子与 Actions workflow：先更新 pinned `openwrt-25.12` LuCI feed，再选入 `luci` Web UI 和 `ip-bridge` DSA VLAN 查看工具，并用 Actions 的 `Verify and checksum` 步骤及镜像尺寸检查验收。新候选仍是官方单 CPU DSA；不应用 dual-CPU 实验 patch。此版本尚未完成构建，不能把旧 headless artifact 当作 GUI 镜像，也不要再次刷入任何 factory 文件。候选构建成功后仍需根据当前设备已经迁移到新布局的事实，单独确认同布局升级/安装路径。
 
 ## 之前的本地构建尝试
 

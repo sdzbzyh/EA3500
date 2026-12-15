@@ -6,8 +6,8 @@
 
 - OpenWrt 上游 25.12 为 EA3500 提供了专用 Kirkwood profile（Linux 6.12），包含 MWL8K 无线驱动及固件依赖、WPA、GPIO 和 Marvell DSA 交换机支持。
 - 原设备日志中的 `11ab:2a41`、`11ab:2a42` PCI 无线设备由 MWL8K 驱动支持。旧版临时镜像未出现 Wi-Fi 驱动，不能据此断定新 profile 不支持无线。
-- 官方 profile 改用 4 MiB 内核和槽内 +4 MiB rootfs，当前设备仍是 3 MiB 读内核、+3 MiB rootfs 的旧布局；上游注明迁移需调整 U-Boot 两个启动命令并使用 factory-style 镜像。**不能直接普通 sysupgrade 或盲刷。**
-- 已准备可复现的 25.12 配置种子和适配/安全步骤：[`firmware/openwrt-25.12/README-zh.md`](firmware/openwrt-25.12/README-zh.md)、[`ea3500.config.seed`](firmware/openwrt-25.12/ea3500.config.seed)。GitHub Actions baseline 构建流程见 [工作流说明](docs/github-actions-build-zh.md)。
+- 官方 profile 使用 4 MiB 内核和槽内 +4 MiB rootfs；仓库中的原厂备份/U-Boot 启动参数仍体现旧的 3 MiB 布局。用户已刷入 factory 并报告新内核、MTD/UBI 分区成功启动；但当前 `/etc/fw_env.config` 缺失，尚未只读确认 `nandboot`/`altnandboot` 及冷启动回退。**不要普通 sysupgrade、不要盲写启动环境或再次刷写。**
+- 25.12 配置种子和适配/安全步骤见 [`firmware/openwrt-25.12/README-zh.md`](firmware/openwrt-25.12/README-zh.md)、[`ea3500.config.seed`](firmware/openwrt-25.12/ea3500.config.seed)；GitHub Actions 构建说明见 [工作流说明](docs/github-actions-build-zh.md)。此前成功构建并已启动的 artifact 未包含 LuCI（用户已在串口确认 `uhttpd`/LuCI 缺失）；已补上 LuCI feed 与配置，GUI 候选镜像待重新构建和容量验收。首启结论见 [脱敏记录](docs/first-boot-validation-zh.md)。
 - 原厂 JFFS2 rootfs 已离线解构；主/备用系统版本不同；原厂 Wi-Fi 使用旧私有驱动和 FCC/CE 区域表。历史 OpenWrt 还证实原厂用 CPU port 5 承载 LAN VLAN、port 6 承载 WAN VLAN；已准备非默认的双 CPU 链路实验补丁。拆解结论见 [`原厂 rootfs 适配分析`](docs/vendor-rootfs-analysis-zh.md)，实验详情见 [`双 CPU 链路实验`](firmware/openwrt-25.12/experimental/README-zh.md)。
 - 分区审计还发现主槽备份载荷 CRC 与 uImage 头不匹配，清单所列完整 64 MiB dump 缺失。迁移前需重新做 ECC 修正读取并准备串口/TFTP 救援。
 

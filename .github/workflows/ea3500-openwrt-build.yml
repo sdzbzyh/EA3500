@@ -1,4 +1,4 @@
-name: EA3500 OpenWrt 25.12 baseline
+name: EA3500 OpenWrt 25.12 LuCI baseline
 
 on:
   push:
@@ -13,12 +13,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: ea3500-openwrt-baseline-${{ github.ref }}
+  group: ea3500-openwrt-luci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build official EA3500 baseline
+    name: Build official EA3500 LuCI baseline
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
@@ -27,7 +27,7 @@ jobs:
     steps:
       # Only check out the non-sensitive build seed, not the NAND/rootfs evidence.
       - name: Check out EA3500 build seed
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
         with:
           sparse-checkout: firmware/openwrt-25.12/ea3500.config.seed
           sparse-checkout-cone-mode: false
@@ -48,7 +48,13 @@ jobs:
           git -C openwrt fetch --depth=1 origin "$OPENWRT_REF"
           git -C openwrt checkout --detach FETCH_HEAD
 
-      - name: Configure EA3500 baseline
+      - name: Fetch pinned LuCI feed
+        working-directory: openwrt
+        run: |
+          ./scripts/feeds update luci
+          ./scripts/feeds install -a -p luci
+
+      - name: Configure EA3500 LuCI baseline
         working-directory: openwrt
         run: |
           cp "$GITHUB_WORKSPACE/firmware/openwrt-25.12/ea3500.config.seed" .config
@@ -56,8 +62,10 @@ jobs:
           grep -qx 'CONFIG_TARGET_kirkwood_generic_DEVICE_linksys_ea3500=y' .config
           grep -qx 'CONFIG_PACKAGE_kmod-mwl8k=y' .config
           grep -qx 'CONFIG_PACKAGE_mwl8k-firmware=y' .config
+          grep -qx 'CONFIG_PACKAGE_luci=y' .config
+          grep -qx 'CONFIG_PACKAGE_ip-bridge=y' .config
           ! grep -qx 'CONFIG_PACKAGE_kmod-bonding=y' .config
-          echo 'EA3500 baseline configuration confirmed.'
+          echo 'EA3500 LuCI baseline configuration confirmed.'
 
       - name: Download package sources
         working-directory: openwrt
@@ -88,9 +96,9 @@ jobs:
           cat "$GITHUB_WORKSPACE/ea3500-images.sha256"
 
       - name: Upload build outputs (not published as a release)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
-          name: ea3500-openwrt-25.12-${{ github.sha }}
+          name: ea3500-openwrt-25.12-luci-${{ github.sha }}
           path: |
             openwrt/bin/targets/kirkwood/generic/*
             ea3500-images.sha256

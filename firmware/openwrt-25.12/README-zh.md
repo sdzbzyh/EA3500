@@ -24,7 +24,7 @@ GitHub 上还找到一个 EA3500 自定义 OpenWrt 构建仓库 [KazuDante89/EA3
 
 ## 构建配置
 
-配置种子在本目录的 [`ea3500.config.seed`](ea3500.config.seed)。它选择官方 EA3500 profile、Marvell 8366 无线驱动/固件、WPA 支持及 USB 存储基础包；无线/DSA/GPIO 等官方设备包也会由 profile 自动带入。种子没有把 country 锁为 FCC/US；原厂解构显示区域来自 SKU 并对应不同信道/功率表，设备首次配置应按其实际使用地区设定。原厂表不能直接交给 MWL8K，详见 [`原厂 rootfs 分析`](../../docs/vendor-rootfs-analysis-zh.md)。
+配置种子在本目录的 [`ea3500.config.seed`](ea3500.config.seed)。它选择官方 EA3500 profile、Marvell 8366 无线驱动/固件、WPA、LuCI Web 管理界面及 USB 存储基础包；构建前需从固定 `openwrt-25.12` feed 安装 LuCI。无线/DSA/GPIO 等官方设备包也会由 profile 自动带入。种子没有把 country 锁为 FCC/US；原厂解构显示区域来自 SKU 并对应不同信道/功率表，设备首次配置应按其实际使用地区设定。原厂表不能直接交给 MWL8K，详见 [`原厂 rootfs 分析`](../../docs/vendor-rootfs-analysis-zh.md)。已刷入的旧 artifact 未包含 LuCI；新 GUI 候选未验收前不要再次刷写。
 
 在可联网的 Linux 构建机上：
 
@@ -32,10 +32,12 @@ GitHub 上还找到一个 EA3500 自定义 OpenWrt 构建仓库 [KazuDante89/EA3
 git clone --branch openwrt-25.12 https://github.com/openwrt/openwrt.git openwrt-ea3500
 cd openwrt-ea3500
 git checkout efb7da7b6ce701bfc4230a4bf576e9fa060925cc
+./scripts/feeds update luci
+./scripts/feeds install -a -p luci
 cp /path/to/EA3500/firmware/openwrt-25.12/ea3500.config.seed .config
 make defconfig
-# 确认 profile 没被 defconfig 丢弃：
-grep -E 'TARGET_kirkwood|mwl8k|wpad-basic|usb-storage|fs-ext4|block-mount' .config
+# 确认 profile、LuCI 和驱动选择没有被 defconfig 丢弃：
+grep -E 'TARGET_kirkwood|mwl8k|wpad-basic|PACKAGE_luci|usb-storage|fs-ext4|block-mount' .config
 make download
 make -j"$(nproc)" V=s
 ```
