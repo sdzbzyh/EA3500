@@ -1,0 +1,30 @@
+﻿EA3500 NAND layout - verified
+
+Total physical data capacity: 64 MiB
+Page geometry: 512 data bytes + 16 OOB bytes
+Eraseblock: 16 KiB
+
+Physical partition layout:
+mtd0 uboot:  offset 0x00000000 size 0x00080000
+mtd1 u_env:  offset 0x00080000 size 0x00004000
+mtd2 s_env:  offset 0x00084000 size 0x00004000
+mtd8 unused: offset 0x00088000 size 0x00178000
+mtd3 kernel1: offset 0x00200000 size 0x01400000
+mtd4 rootfs1: offset 0x00500000 size 0x01100000
+mtd5 kernel2: offset 0x01600000 size 0x01400000
+mtd6 rootfs2: offset 0x01900000 size 0x01100000
+mtd7 syscfg:  offset 0x02A00000 size 0x01600000
+
+Verified nested partition relationships:
+mtd4 is inside mtd3, relative offset 0x00300000.
+mtd6 is inside mtd5, relative offset 0x00300000.
+Both rootfs partitions are 17 MiB.
+
+Known bad physical eraseblock offset: 0x03370000.
+Known bad location: mtd7 relative offset 0x00970000.
+
+The 64 MiB image contains the physical data area with address positions preserved.
+OOB bytes are stored separately in oob-separated.
+Raw source files remain unchanged.
+
+This is an analysis image, not a directly flashable NAND image.
