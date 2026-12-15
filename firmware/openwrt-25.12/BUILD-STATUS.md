@@ -9,33 +9,38 @@
 - 提交：`efb7da7b6ce701bfc4230a4bf576e9fa060925cc`
 - `target/linux/kirkwood/Makefile` 指定 Linux 6.12。
 
-源码树曾在临时目录检出用于核对及应用 patch dry-run；第三方 OpenWrt 源码不复制进本备份仓库。后续可按 [`README-zh.md`](README-zh.md) 的 clone/checkout 命令精确恢复。
+## 构建结果
 
-## 构建尝试与当前结论
+**官方 EA3500 baseline 已通过 GitHub Actions 独立构建。**
 
-本轮实际补工具并推进了一步，不再仅停留于依赖清单：
+- Workflow run：[#49512421700](https://github.com/sdzbzyh/EA3500/actions/runs/49512421700)，运行状态 `completed / success`。
+- 构建代码提交：`f09a12c310559de43bc8b364e61f4d7979420674`（本仓库当前分支）。
+- 成功步骤：Ubuntu 24.04 host dependencies、固定 OpenWrt 源码检出、`make defconfig`、`make download -j2`、`make -j2 V=s`、EA3500 镜像文件名检查与 SHA-256 生成、Actions artifact 上传。
+- artifact：`ea3500-openwrt-25.12-f09a12c310559de43bc8b364e61f4d7979420674`，大小 23,475,568 bytes，保留 14 天。请从上面的 Actions run 页面下载 **Artifacts**。其中包含 Kirkwood generic 输出与 `ea3500-images.sha256`；未发布为 Release，也未提交到 Git。
+- Workflow 有一条非阻塞 Node.js 20 弃用 annotation：当前使用的 checkout/upload-artifact v4 由 runner 强制运行在 Node.js 24；整个 job 仍 `success`。后续维护 workflow 时可升级到官方 v7 actions 消除该提示。
+- Arena sandbox 本身仍因 OpenWrt/kernel 源码镜像出站限制而无法完成同一编译。尝试从 Actions 下载 artifact 时，GH CLI 重定向到 sandbox 不可访问的临时 blob 存储域名，故镜像未复制回本地 workspace；Actions 上传成功，artifact 可从 GitHub 页面取回。
 
-- 从 GitHub 上游源码编译 ncurses 6.4 和 GNU awk 5.1.60；ncurses 头文件/库已供本 sandbox 的 OpenWrt host checks 使用，gawk 由临时 PATH 提供。GNU awk 完整文档目标因缺少 `makeinfo` 未完成，但 `gawk` 可执行文件已构建并安装到临时工具目录。
-- 为 `make defconfig` 检查另建了**仅可响应 `--version`、拒绝其他操作**的临时 `rsync` 和 `file` 检查 shim。它们不是这些程序的实现，也不支持构建/文件操作；不能用于 `make` 固件编译。用这些有明确限制的 shim 仅跨过依赖存在性探测后，`make defconfig` 成功，归一化配置确认仍选择 `kirkwood/generic/linksys_ea3500`，并保留 MWL8K/WPA/USB 包。检查后已删除 shim 及 OpenWrt host-bin 中指向 shim 的软链接，没有把假实现留作后续构建依赖。
-- 随后执行 `make -j2 target/linux/compile`，再以 `-j1 V=s` 重试。目标内核所需 `linux-6.12.121.tar.xz` 不在缓存，构建工具尝试的 kernel.org/OpenWrt 镜像均因本 sandbox 的出站网络限制失败。故**内核、DTB、toolchain、固件均未编译或打包**。
+这证明固定源码/config seed 能在标准 Linux 构建环境中完成正式 OpenWrt 构建流程。它**不代表** EA3500 实机已测试或固件可安全刷写。当前构建是官方默认单 CPU DSA baseline，不包含实验性的 dual-CPU patch/bonding。
 
-因此，OpenWrt `.config` 已经过 `make defconfig`，但整个固件仍未独立编译成功。当前主要阻塞转为获取内核及后续工具链/包源码；不能把临时 `file`/`rsync` shim 当作已满足真实构建依赖，也不能把归一化 `.config` 或任何临时文件当作固件。
+## 之前的本地构建尝试
+
+- 在本地 sandbox 从 GitHub 上游源码编译 ncurses 6.4 和 GNU awk 5.1.60；GNU awk 的文档目标因缺少 `makeinfo` 未完成，但可执行文件已安装到临时工具目录。
+- 为 `make defconfig` 存在性探测临时创建了仅响应 `--version`、拒绝实际操作的 `rsync` 和 `file` shim；仅用其跨过探测后 `make defconfig` 成功并确认 EA3500 目标/包选择。检查后已删除 shim 与 staging 链接，不留作真实构建依赖。
+- 本地 `make -j2 target/linux/compile` 及 `-j1 V=s` 重试失败于下载未缓存的 `linux-6.12.121.tar.xz`，因为 sandbox 不允许连接 kernel.org/OpenWrt 镜像。此限制由 GitHub Actions runner 规避。
 
 ## 已完成的可复查验证
 
-1. **配置检查**：确认默认 seed 选择 `kirkwood/generic/linksys_ea3500`，包含 MWL8K 驱动/固件、WPA 和 USB 存储包；实验 bonding 不在默认配置中，也没有固定 FCC/US 国家码。
-2. **上游补丁检查**：`ea3500-dual-cpu.patch` 已针对固定版本真实 EA3500 DTS 执行 `patch --dry-run -p1`，应用位置成功。只验证文本补丁可应用，不代表 DTS schema 或内核能编译。
-3. **实验隔离检查**：确认实验补丁只改 EA3500 DTS 的 CPU port 6 / `eth1`，不修改 NAND 分区、U-Boot 环境、rootfs 边界、syscfg 或设备数据。
-4. **rootfs 取证归档检查**：主/备用 JFFS2 的版本、文件数及关键无线文件尺寸记入 [`vendor-rootfs-inventory.csv`](../../docs/vendor-rootfs-inventory.csv)。未把提取出的原厂可执行文件、专有驱动/固件或每设备配置复制进仓库。
-5. **数据完整性审计**：`python3 tools/audit_backup.py` 对当前可用清单项和布局运行通过，但保留两条警告：主槽 uImage 载荷 CRC 不匹配；清单所列 `nand-full-64MiB.bin` 不存在。
-6. **工作包自动检查**：`python3 tools/test_ea3500_firmware.py --openwrt-tree <OpenWrt-25.12-源码目录>` 通过；其中 patch 检查针对固定版本 DTS 执行 dry-run。
-7. **仓库检查**：`git diff --check` 通过。
+1. 默认 seed 选择 `kirkwood/generic/linksys_ea3500`，包含 MWL8K 驱动/固件、WPA 和 USB 存储；实验 bonding 不在默认配置中，也没有固定 FCC/US 国家码。
+2. `ea3500-dual-cpu.patch` 针对固定版本真实 EA3500 DTS 执行 `patch --dry-run -p1` 成功；仅代表文本补丁可应用，不代表 DTS/内核已编译。
+3. 实验补丁只改 EA3500 DTS 的 CPU port 6 / `eth1`，不修改 NAND 分区、U-Boot 环境、rootfs 边界、syscfg 或设备数据。
+4. 原厂 rootfs 版本、文件数及关键无线文件摘要记录在 [`vendor-rootfs-inventory.csv`](../../docs/vendor-rootfs-inventory.csv)；没有复制原厂可执行文件、专有驱动/固件或每设备配置到仓库。
+5. `python3 tools/audit_backup.py` 对现有清单项和布局通过，但保留警告：主槽 uImage payload CRC 不匹配；清单中的 `nand-full-64MiB.bin` 缺失。
+6. `python3 tools/test_ea3500_firmware.py --openwrt-tree <OpenWrt-25.12-源码目录>` 通过。
+7. Workflow YAML、内嵌 shell 语法、`git diff --check` 和本地工作包一致性检查通过。
 
-## 下一步的阻塞条件
+## 下一步
 
-在联网 Linux 构建机补齐上述 host dependencies 后，重新执行 `make defconfig`，检查归一化 `.config`，再分别构建：
-
-- 官方单 CPU DSA baseline（生产候选）。
-- 应用实验 patch + bonding package 的 dual-CPU variant（只供实验）。
-
-两者都必须检查 factory 镜像内核 4 MiB 限制、UBI/rootfs 16 MiB 分区限制和 SHA-256。实验版还必须通过串口/TFTP 实机测试；本仓库不能代替设备上的 VLAN、CPU-link、吞吐、单链路故障和回退验证。
+- 从 Actions artifact 下载镜像和 SHA-256 清单，独立复核文件名、镜像类型、哈希以及内核/rootfs 分区尺寸，再决定是否进行仅 RAM 的串口/TFTP 启动。
+- 实机前先解决主槽备份 payload CRC 警告，取得完整 ECC-corrected NAND 备份，并验证串口/TFTP 救援与原厂恢复流程。
+- RAM 启动先验收默认 baseline 的 radio 校准、地区/功率、端口/VLAN、USB、重启与稳定性；目前没有刷写或实机验证。
+- 双 CPU 变体仍须单独构建并经串口/TFTP 验收端口映射、LAN/WAN 隔离、故障回退、吞吐及长时间稳定性，不可混入默认固件或宣称性能增益。
