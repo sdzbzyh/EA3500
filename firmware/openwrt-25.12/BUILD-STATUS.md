@@ -56,6 +56,14 @@ OOM 日志（启动约 50 秒）进一步表明：`hostapd` 在处理 order-0 �
 
 以上大小是打包后的 Actions artifact，不是 factory image 大小。注意：这些已成功的旧 integrated artifact 只有 CPU port 6 和 `kmod-bonding`，没有建立 bond，不能用于 CPU-LAG 实测。为交付用户要求的实际功能，当前工作树已增加 opt-in mv88e6xxx DSA conduit callback 与首启自动 `balance-xor bond0`（eth0+eth1）；本地 patch apply-check 通过，等待下一次 integrated workflow 编译/镜像验证。新构建未完成前，不把旧 integrated artifact 当作可用 CPU bond 候选。
 
+## 集成镜像两次启动日志（用户实机）
+
+用户上传的升级/启动串口日志显示：sysupgrade 写入 kernel1 成功；后续两次 Linux 6.12.121 启动均完成 DSA tree setup，识别 88E6171；每次 `zram0` 在启动约 17–22 秒挂载约 26,620 KiB swap，之后两块无线 AP firmware 5.2.8.17 均加载，AP 接口进入 br-lan forwarding。日志中未见 OOM。一次启动在约 339 秒时执行有序 network shutdown 并重启，日志没有指出触发者；若不是用户主动重启，需要作为单独的稳定性问题处理。
+
+这份日志**没有 `bond0`、`/proc/net/bonding` 或 DSA LAG 事件**，所以它不能验收 CPU bond。它对应的旧 integrated 变体只有 CPU6 DTS 与 bonding 包；新加入自动 bond 和 mv88e6xxx conduit callback 的 artifact 尚未构建完成。日志也没有 MWL8K 的 `EA3500 2.4 GHz profile: RX ... TX ... TX2 mode ...` 确认行；AP firmware 启动不等于特殊天线 profile 已生效。当前能确认的是 zram 启用、两次启动无 OOM 记录、两个 AP interface 桥接状态成立；客户端实际流量与 2.4 GHz profile 尚待验证。
+
+本版建议仅做轻量 AP 客户端连通性和并发网络稳定性测试；不要在该版本上手动配置 CPU bond，也不要尝试 eth0/eth1 故障切换。
+
 ## 之前的本地构建尝试
 
 - 在本地 sandbox 从 GitHub 上游源码编译 ncurses 6.4 和 GNU awk 5.1.60；GNU awk 的文档目标因缺少 `makeinfo` 未完成，但可执行文件已安装到临时工具目录。
