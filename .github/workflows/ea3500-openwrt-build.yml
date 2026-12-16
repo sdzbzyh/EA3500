@@ -61,6 +61,12 @@ jobs:
           ./scripts/feeds update -a
           while read -r feed revision; do
             [[ -z "$feed" || "$feed" == \#* ]] && continue
+            if ! git -C "feeds/$feed" cat-file -e "$revision^{commit}" 2>/dev/null; then
+              # feeds update clones the moving branch shallowly; deepen enough to
+              # make the checked-in historical lock commit available.
+              git -C "feeds/$feed" fetch --deepen=50 origin openwrt-25.12
+            fi
+            git -C "feeds/$feed" cat-file -e "$revision^{commit}"
             git -C "feeds/$feed" checkout --detach "$revision"
             test "$(git -C "feeds/$feed" rev-parse HEAD)" = "$revision"
           done < "$GITHUB_WORKSPACE/firmware/openwrt-25.12/feeds.lock"
