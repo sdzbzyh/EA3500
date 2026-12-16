@@ -1,6 +1,6 @@
 --- a/drivers/net/wireless/marvell/mwl8k.c
 +++ b/drivers/net/wireless/marvell/mwl8k.c
-@@ -2391,6 +2391,22 @@
+@@ -2391,6 +2391,23 @@
  #define MWL8K_CAP_5GHZ			0x00000004
  #define MWL8K_CAP_2GHZ4			0x00000001
  
@@ -9,6 +9,7 @@
 +#define MWL8K_EA3500_2GHZ_RX_MASK	0x3
 +#define MWL8K_EA3500_2GHZ_TX_MASK	0x5
 +
++/* Match the vendor profile only on these cards and an explicit 2.4 GHz band. */
 +static bool
 +mwl8k_is_ea3500_2ghz_radio(struct mwl8k_priv *priv, u32 caps)
 +{
@@ -17,13 +18,13 @@
 +	return priv->pdev->vendor == PCI_VENDOR_ID_MARVELL &&
 +		(priv->pdev->device == MWL8K_EA3500_PCI_DEVICE_1 ||
 +		 priv->pdev->device == MWL8K_EA3500_PCI_DEVICE_2) &&
-+		(!band || band == MWL8K_CAP_2GHZ4);
++		band == MWL8K_CAP_2GHZ4;
 +}
 +
  static void
  mwl8k_set_ht_caps(struct ieee80211_hw *hw,
  		  struct ieee80211_supported_band *band, u32 cap)
-@@ -2457,9 +2473,38 @@
+@@ -2457,9 +2474,39 @@
  		MWL8K_CAP_TX_ANTENNA_SHIFT;
  
  	if ((caps & MWL8K_CAP_2GHZ4) || !(caps & MWL8K_CAP_BAND_MASK)) {
@@ -34,6 +35,7 @@
 -			mwl8k_set_ht_caps(hw, &priv->band_24, caps);
 +		if (caps & MWL8K_CAP_MIMO) {
 +			if (mwl8k_is_ea3500_2ghz_radio(priv, caps)) {
++				/* Keep the 2.4 GHz HT stream count consistent with the OEM chains. */
 +				u32 rx_caps = (caps & MWL8K_CAP_RX_ANTENNA_MASK) >>
 +					    MWL8K_CAP_RX_ANTENNA_SHIFT;
 +				u32 tx_caps = (caps & MWL8K_CAP_TX_ANTENNA_MASK) >>
@@ -64,10 +66,11 @@
  	}
  
  	if (caps & MWL8K_CAP_5GHZ) {
-@@ -5996,6 +6041,14 @@
+@@ -5996,6 +6043,15 @@
  			  MWL8K_CAP_RX_ANTENNA_SHIFT;
  	tx_antenna_mask = (priv->caps & MWL8K_CAP_TX_ANTENNA_MASK) >>
  			  MWL8K_CAP_TX_ANTENNA_SHIFT;
++	/* Apply the same selected chains as the 2.4 GHz HT capabilities above. */
 +	if (mwl8k_is_ea3500_2ghz_radio(priv, priv->caps) &&
 +	    (rx_antenna_mask & MWL8K_EA3500_2GHZ_RX_MASK) ==
 +	    MWL8K_EA3500_2GHZ_RX_MASK &&

@@ -48,7 +48,7 @@ def main() -> int:
     parser.add_argument("--openwrt-tree", type=Path,
                         help="optional clean OpenWrt 25.12 checkout; dry-run experimental DTS patch")
     parser.add_argument("--mwl8k-source", type=Path,
-                        help="optional exact Linux v6.12 mwl8k.c; dry-run antenna capability patch")
+                        help="optional exact Linux v6.12 mwl8k.c; apply-check ordered antenna patches")
     args = parser.parse_args()
 
     cfg = parse_config(SEED)
@@ -126,7 +126,8 @@ def main() -> int:
     for marker in ["PCI_VENDOR_ID_MARVELL", "0x2a41", "0x2a42",
                    "MWL8K_EA3500_2GHZ_RX_MASK", "MWL8K_EA3500_2GHZ_TX_MASK",
                    "MWL8K_CAP_RX_ANTENNA_SHIFT", "MWL8K_CAP_TX_ANTENNA_SHIFT",
-                   "using firmware-reported streams", "mwl8k_is_ea3500_2ghz_radio"]:
+                   "using firmware-reported streams", "mwl8k_is_ea3500_2ghz_radio",
+                   "band == MWL8K_CAP_2GHZ4"]:
         require(marker in ea3500_patch, f"EA3500 MWL8K profile patch missing {marker!r}")
     require("mwl8k-cap-derived-antennas.patch" not in WORKFLOW.read_text(encoding="utf-8")
             and "mwl8k-ea3500-2tx-profile.patch" not in WORKFLOW.read_text(encoding="utf-8"),

@@ -24,7 +24,7 @@ MWL8K 源码审计发现主线 Linux 6.12 没有给 `wiphy->available_antennas_r
 
 进一步从两份原厂 JFFS2 rootfs 的启动脚本确认，EA3500/EU 的 2.4 GHz 实际策略是 `txantenna 5`、`rxantenna 3` 并关闭 `3x3rate`（原厂注释：2TX/2x3 mode），与主线固定 TX `0x7` 不同。新增的 `mwl8k-ea3500-2tx-profile.patch` 在 capability patch 之后应用：仅对 Marvell PCI IDs `0x2a41/0x2a42` 且 firmware 报告为 2.4 GHz-only 的 radio，检查 RX/TX capability 中确有目标链后，才将 RF_ANTENNA 命令和 2.4 GHz HT stream advertisement 限制为 RX `0x3` / TX `0x5`；否则保留原报告值并记录 warning。5 GHz capability/速率保持原样。两份补丁已在精确 Linux v6.12 `mwl8k.c` 上顺序应用测试通过；完整内核/镜像构建与设备 A/B 尚未完成，因此该设置仍是待验证适配，不宣称提升性能。
 
-原厂用户 VAP 会设置 `ampdutx=1`、`amsdu=1`，但 WMM 与 QoS 都可配置，两个 rootfs 的静态默认 `qos_enable=0`。这不足以证明原厂有主线未具备的聚合或加速能力；HTB/SFQ QoS 属于流量整形，会引入 CPU/吞吐取舍，不应默认移植为性能优化。前一轮 opt-in 构建 [#49692712696](https://github.com/sdzbzyh/EA3500/actions/runs/49692712696) 与完整候选 [#49692712679](https://github.com/sdzbzyh/EA3500/actions/runs/49692712679) 已越过 package source 下载并进入镜像编译；前一轮实验只含 capability-mask patch，不含新增 2.4 GHz profile。新增补丁推送后会触发一轮同时按序应用两补丁的实验构建。该变体不进入默认固件，未设备实测，不能宣称提升性能或可靠性。
+原厂用户 VAP 会设置 `ampdutx=1`、`amsdu=1`，但 WMM 与 QoS 都可配置，两个 rootfs 的静态默认 `qos_enable=0`。这不足以证明原厂有主线未具备的聚合或加速能力；HTB/SFQ QoS 属于流量整形，会引入 CPU/吞吐取舍，不应默认移植为性能优化。前一轮 opt-in 构建 [#49692712696](https://github.com/sdzbzyh/EA3500/actions/runs/49692712696) 与完整候选 [#49692712679](https://github.com/sdzbzyh/EA3500/actions/runs/49692712679) 已越过 package source 下载并进入镜像编译；前一轮实验只含 capability-mask patch，不含新增 2.4 GHz profile。新组合实验 [#49696424050](https://github.com/sdzbzyh/EA3500/actions/runs/49696424050) 已触发并排队，完整候选复核 [#49695213544](https://github.com/sdzbzyh/EA3500/actions/runs/49695213544) 同样排队，等待 runner 执行。该变体不进入默认固件，未设备实测，不能宣称提升性能或可靠性。
 
 ## 受控实验步骤
 
