@@ -54,13 +54,15 @@ OOM 日志（启动约 50 秒）进一步表明：`hostapd` 在处理 order-0 �
 | MWL8K experiment | [#49750742181](https://github.com/sdzbzyh/EA3500/actions/runs/49750742181) · `ea3500-mwl8k-2tx-profile-experiment-56d92775cf84dd988a6282c6633633ad71101614`（ID `16980581116`） | 在完整功能/zram 上加入 MWL8K capability 和 EA3500 2.4 GHz 2TX profile patch；不含 CPU6 | 25,055,864 bytes |
 | Integrated experiment | [#49750742254](https://github.com/sdzbzyh/EA3500/actions/runs/49750742254) · `ea3500-integrated-full-cpu6-mwl8k-experiment-56d92775cf84dd988a6282c6633633ad71101614`（ID `16981650184`） | 同时加入 MWL8K 天线实验、CPU port 6 DTS patch 和 `kmod-bonding`；不自动创建 bond 或切换流量 | 25,283,280 bytes |
 
-以上大小是打包后的 Actions artifact，不是 factory image 大小。注意：这些已成功的旧 integrated artifact 只有 CPU port 6 和 `kmod-bonding`，没有建立 bond，不能用于 CPU-LAG 实测。为交付用户要求的实际功能，当前工作树已增加 opt-in mv88e6xxx DSA conduit callback 与首启自动 `balance-xor bond0`（eth0+eth1）；本地 patch apply-check 通过，等待下一次 integrated workflow 编译/镜像验证。新构建未完成前，不把旧 integrated artifact 当作可用 CPU bond 候选。
+以上大小是打包后的 Actions artifact，不是 factory image 大小。注意：旧 integrated artifacts 只有 CPU port 6 和 `kmod-bonding`，没有建立 bond，不能用于 CPU-LAG 实测。
+
+**新自动 bond 集成构建现已完成**：[run #49766887801](https://github.com/sdzbzyh/EA3500/actions/runs/49766887801) 为 `completed / success`，head `a98d34a6eea6ac3d8355bff9530072daec6f93f9`。DTS、MWL8K 与 mv88e6xxx patch apply、首启配置、源码下载、整镜编译、限额/manifest 检查和 artifact 上传步骤全部成功。新 artifact：`ea3500-integrated-full-cpu6-mwl8k-experiment-a98d34a6eea6ac3d8355bff9530072daec6f93f9`，ID `16987870747`，25,284,919 bytes，API digest `sha256:a2502a035ac905570b3177f0200d6006b366ddfe453cfca2cb067d0f23ca0fd3`，保留至 2026-12-30 10:29 UTC。manifest 检查包含 zram、bonding、MWL8K 等所需包；首启脚本创建 `bond0`（balance-xor，eth0+eth1），驱动 patch 编译通过。**CPU-LAG、MWL8K profile 与 OOM 效果仍未在此新 artifact 上实机验证。**
 
 ## 集成镜像两次启动日志（用户实机）
 
-用户上传的升级/启动串口日志显示：sysupgrade 写入 kernel1 成功；后续两次 Linux 6.12.121 启动均完成 DSA tree setup，识别 88E6171；每次 `zram0` 在启动约 17–22 秒挂载约 26,620 KiB swap，之后两块无线 AP firmware 5.2.8.17 均加载，AP 接口进入 br-lan forwarding。日志中未见 OOM。一次启动在约 339 秒时执行有序 network shutdown 并重启，日志没有指出触发者；若不是用户主动重启，需要作为单独的稳定性问题处理。
+用户上传的升级/启动串口日志显示：sysupgrade 写入 kernel1 成功；后续两次 Linux 6.12.121 启动均完成 DSA tree setup，识别 88E6171；每次 `zram0` 在启动约 17–22 秒挂载约 26,620 KiB swap，之后两块无线 AP firmware 5.2.8.17 均加载，AP 接口进入 br-lan forwarding。日志中未见 OOM。一次启动在约 339 秒时执行有序 network shutdown 并重启；用户确认这是主动重启，不是设备自行重启。
 
-这份日志**没有 `bond0`、`/proc/net/bonding` 或 DSA LAG 事件**，所以它不能验收 CPU bond。它对应的旧 integrated 变体只有 CPU6 DTS 与 bonding 包；新加入自动 bond 和 mv88e6xxx conduit callback 的 artifact 尚未构建完成。日志也没有 MWL8K 的 `EA3500 2.4 GHz profile: RX ... TX ... TX2 mode ...` 确认行；AP firmware 启动不等于特殊天线 profile 已生效。当前能确认的是 zram 启用、两次启动无 OOM 记录、两个 AP interface 桥接状态成立；客户端实际流量与 2.4 GHz profile 尚待验证。
+这份日志**没有 `bond0`、`/proc/net/bonding` 或 DSA LAG 事件**，所以它不能验收 CPU bond。它对应的旧 integrated 变体只有 CPU6 DTS 与 bonding 包；新自动 bond artifact 在这份日志之后才完成构建。日志也没有 MWL8K 的 `EA3500 2.4 GHz profile: RX ... TX ... TX2 mode ...` 确认行；AP firmware 启动不等于特殊天线 profile 已生效。当前能确认的是 zram 启用、两次启动无 OOM 记录、两个 AP interface 桥接状态成立；客户端实际流量与 2.4 GHz profile 尚待验证。
 
 用户确认约 339 秒后的有序重启是主动执行。随后提供的运行内存快照为 MemTotal 53,724 KiB、MemFree 17,492 KiB、MemAvailable 11,736 KiB；zram swap 使用 2,116/26,620 KiB，`mm_stat` 显示有约 1.97 MB 原始数据进入压缩设备；dmesg grep 未命中 OOM 或 MWL8K profile/TX2 确认信息。故 zram 确实活跃且该采样期间无 OOM，尚不足以证明持续高负载稳定；Profile 是否工作仍不明。
 

@@ -17,7 +17,7 @@
 
 较早的 run [#49731308206](https://github.com/sdzbzyh/EA3500/actions/runs/49731308206) 与含 zram 的 run [#49750742254](https://github.com/sdzbzyh/EA3500/actions/runs/49750742254) 均成功，但它们**只包含 CPU port 6 DTS 与 `kmod-bonding`，没有自动建 bond，也没有 mv88e6xxx conduit callback**，因此不是用户要求的可验证 CPU-LAG 镜像。其最近 artifact 名称为 `ea3500-integrated-full-cpu6-mwl8k-experiment-56d92775cf84dd988a6282c6633633ad71101614`，25,283,280 bytes，仅作历史构建记录；不要把它当作 dual-CPU 功能验收产物。
 
-当前新增的 `mv88e6xxx` conduit patch 与首启自动 bond 配置已通过本地静态检查和对精确 Linux v6.12.121 `chip.c` 的 patch dry-run；这仍未编译，也未在 EA3500 实机验证。下一次 integrated Actions run 必须通过 kernel patch/build、factory 20 MiB 限额和包清单检查后，才会成为新的可测候选。任何构建成功仍不等于硬件已实测。
+新增的 `mv88e6xxx` conduit patch 与首启自动 bond 配置已通过本地静态检查和对精确 Linux v6.12.121 `chip.c` 的 patch dry-run；新版集成 run [#49766887801](https://github.com/sdzbzyh/EA3500/actions/runs/49766887801) 现已 `completed / success`，DTS/MWL8K/DSA patch、首启配置、整镜编译、factory 20 MiB 限额、manifest 和 artifact 上传均通过。Artifact `ea3500-integrated-full-cpu6-mwl8k-experiment-a98d34a6eea6ac3d8355bff9530072daec6f93f9`（25,284,919 bytes；digest `sha256:a2502a035ac905570b3177f0200d6006b366ddfe453cfca2cb067d0f23ca0fd3`，保留至 2026-12-30 10:29 UTC）首启会自动配置 `balance-xor bond0`，成员 eth0+eth1。旧 #49750742254 artifact 没有此配置，不适用于 CPU-LAG 验收。新 artifact 仍未在 EA3500 实机验证，编译成功不等于硬件功能通过。
 
 ## 有意不做的事及 OEM 闭源驱动边界
 
