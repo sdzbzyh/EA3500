@@ -19,7 +19,7 @@
 
 当前可行的适配不是搬运 `ap8x.ko`，而是选择 OpenWrt 25.12 EA3500 官方 profile：其 `kmod-mwl8k` PCI ID 表支持设备日志中的两个 ID，并依赖上游 `mwl8k-firmware`（MWL8366 固件）。这项来自原厂的硬件识别已经反映到 [`ea3500.config.seed`](../firmware/openwrt-25.12/ea3500.config.seed)。实际射频、EEPROM 和天线测试仍未做。
 
-两份原厂 JFFS2 rootfs 的 EA3500 启动脚本将 **2.4 GHz** 设为 `txantenna 5`、`rxantenna 3`，并关闭 `3x3rate`；注释明确写作“2TX(2x3 mode)”。这里 `rxantenna 3` 是原厂私有驱动的选择枚举，不是 Linux 的位图 `0x3`：公开 Marvell v5 驱动的注释将 RX mode 3 解释为 ABC，并把 RX chainmask `0x7` 映射为 mode 3、chainmask `0x3` 映射为 mode 2（AB）。因此，按可核实的 2x3 语义对接 MWL8K 时，目标是 TX mask `0x5`（链路 0、2）和 RX mask `0x7`（三条 RX 链），不能把原厂命令参数数值直接当作 mask。此映射比早先实验中的 RX `0x3` 更符合原厂注释和驱动映射，实验 patch 已据此修正。
+两份原厂 JFFS2 rootfs 的 EA3500 启动脚本将 **2.4 GHz** 设为 `txantenna 5`、`rxantenna 3`，并关闭 `3x3rate`；注释明确写作“2TX(2x3 mode)”。这里 `rxantenna 3` 是原厂私有驱动的选择枚举，不是 Linux 的位图 `0x3`：公开 Marvell v5 参考驱动（代码版本 6.5.0.3；并非 rootfs 内 `5.1.0.6-W8366` 专有模块的精确源码）的注释将 RX mode 3 解释为 ABC，并把 RX chainmask `0x7` 映射为 mode 3、chainmask `0x3` 映射为 mode 2（AB）；这与原厂“2TX/2x3 mode”注释一致，但私有目标二进制是否完全相同仍待实机验证。因此，按可核实的 2x3 语义对接 MWL8K 时，目标是 TX mask `0x5`（链路 0、2）和 RX mask `0x7`（三条 RX 链），不能把原厂命令参数数值直接当作 mask。此映射比早先实验中的 RX `0x3` 更符合原厂注释和驱动映射，实验 patch 已据此修正。
 
 另一个重要证据来自两份 rootfs 随附的区域功率表：所有 2.4 GHz FCC/CE 信道行的末列均为 `0x505`。公开 Marvell v5 驱动将功率表末列解析为 `txantenna2`，按当前信道选中该字段，再用 RF_ANTENNA action `TX2=3` 发给 firmware；注释说明该独立参数服务于特定 MCS 速率组。故 EA3500 原厂 2.4 GHz 的实际辅助 TX2 值可从随附表格确认是 `0x0505`，不是此前仅看到的通用默认 `0x0203`。这里将 `0x0505` 视作不透明的原厂 command mode，不擅自拆解其 bit-field。主线 MWL8K 使用同一 RF_ANTENNA opcode/字段结构，实验 patch 现在只在 EA3500 AP firmware、2.4 GHz radio 且 firmware capability 同时含 RX `0x7`、TX `0x5` 时附加 action 3 / mode `0x0505`，并在信道配置变化后重发该 per-channel 设置；同时把 HT 能力广告设为 3RX/2TX。目标固件对 TX2 action 的兼容性仍须实机日志确认。区域表在 5 GHz 使用不同值，故该动作严格限制在识别出的 2.4 GHz radio，5 GHz 不改。以上是适配依据，不是性能提升证据。
 
