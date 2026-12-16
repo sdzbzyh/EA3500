@@ -17,6 +17,7 @@
 - MWL8K 实验仅移植目前已有静态证据支持的 OEM 无线策略：2.4 GHz 的 3RX/2TX 天线选择及 TX2 `0x0505` action。它不等同原厂私有驱动的全部行为；其他私有功率、校准、扫描/速率、GPIO 等行为不声称已复刻。
 - 不复制 OEM FCC/CE 功率表到 OpenWrt，也不固定国家码/发射功率。功率校准和法规域仍由 OpenWrt/EEPROM/firmware 当前路径负责，必须按实际地区实测。
 - 双 CPU DTS patch 只暴露第二个 CPU link；bonding 模块只被纳入镜像。构建不会创建 bond、不会重配 LAN/WAN，不证明 DSA conduit、LAG offload、端口隔离或故障切换有效。
+- 对固定 OpenWrt DTS 与 Linux stable `v6.12.121` 的只读源码核对进一步显示：CPU port 6 patch 对 OpenWrt 锁定提交的 DTS 文件可在 `patch --dry-run --fuzz=0` 下应用；Linux DSA 核心提供 `port_change_conduit`，但 `mv88e6xxx_switch_ops` 没有注册该回调，`mv88e6171_ops` 仅配置 CPU/egress port 基础操作。88E6171 `global2_addr=0x1c` 使 common driver 的 LAG 能力门控为真，并注册 LAG callbacks；这说明可继续做 LAG 实验，不代表端到端 CPU-port bond 或 LAN/WAN 分流已经可用。可复查源码：[锁定版 EA3500 DTS](https://github.com/openwrt/openwrt/blob/efb7da7b6ce701bfc4230a4bf576e9fa060925cc/target/linux/kirkwood/files/arch/arm/boot/dts/marvell/kirkwood-ea3500.dts)、[Linux v6.12.121 mv88e6xxx/chip.c](https://github.com/gregkh/linux/blob/v6.12.121/drivers/net/dsa/mv88e6xxx/chip.c)、[Linux v6.12 DSA conduit/LAG 文档](https://github.com/gregkh/linux/blob/v6.12.121/Documentation/networking/dsa/dsa.rst)。
 - 成功构建/DTB 生成只证明源码能构建；不能证明设备能启动、radio 接受 action 3、port 6 建链、性能变好或长期稳定。
 
 ## 验收顺序
