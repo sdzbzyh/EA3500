@@ -11,6 +11,10 @@
 - EA3500 DTS 暴露 switch CPU port 6 / `eth1`，并构建 `kmod-bonding`，供手动实验。
 - Actions 对 factory image 执行 20 MiB slot ceiling 检查，检查包含的关键包、生成镜像 SHA-256 并上传 artifact。
 
+## 构建结果
+
+Run [#49731308206](https://github.com/sdzbzyh/EA3500/actions/runs/49731308206) 已完成且所有 job/step 成功。workflow 检查 factory image 不超过 20 MiB，并确认 manifest 含 LuCI package manager、简体中文、APK、`ip-bridge`、MWL8K firmware 与 `kmod-bonding`。Artifact 名称为 `ea3500-integrated-full-cpu6-mwl8k-experiment-4ebee2ef3a371dc8e891e4247ef68637ae030ef0`，大小 25,216,609 bytes，Actions archive digest 为 `sha256:ba4145d77ac067f92d31bfc6b607f4137fe1e8cfd399f458ad20b96fbe6f0e68`，截至 2026-12-30 可下载。Sandbox 本地下载在 Azure blob 请求时失败（EOF），所以没有本地镜像文件；请从上述 Actions run 页面下载 artifact。构建通过不等于硬件已实测。
+
 ## 有意不做的事及 OEM 闭源驱动边界
 
 - **不把原厂 `ap8x.ko` 或 `mod_bdutil.ko` 放进镜像**。它们是为 Linux 2.6.35.8 / ARMv5 构建的专有模块，不能作为 Linux 6.12 模块直接加载；本仓库也不保存 OEM 二进制。
