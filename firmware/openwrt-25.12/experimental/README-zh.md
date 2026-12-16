@@ -19,7 +19,11 @@
 
 DTS 双 CPU 补丁已针对固定 OpenWrt 25.12 EA3500 DTS 做 `patch --dry-run`，但**没有编译 DTB，也没有设备实测**。
 
-MWL8K 源码审计发现主线 Linux 6.12 没有给 `wiphy->available_antennas_rx/tx` 赋值，所以 `iw phy` 的 `Available Antennas: 0` 不能当作硬件测量；主线以固定 RX `0x3`、TX `0x7` 发 RF_ANTENNA 命令，失败后继续启动。EA3500 实测的两个 AP firmware/interface 后来均启动，故启动阶段 STA firmware 的 `0x2` 返回码尚不能证明 AP 射频不可用。能力位图补丁已针对精确 Linux v6.12 `mwl8k.c` 执行 `patch --dry-run`；独立 opt-in 构建 [#49691174866](https://github.com/sdzbzyh/EA3500/actions/runs/49691174866) 正在验证 kernel patch 应用与完整编译。该补丁不进入默认固件，仍未设备实测，不能宣称提升性能或可靠性；现网 EA3500 不要刷此实验镜像。
+MWL8K 源码审计发现主线 Linux 6.12 没有给 `wiphy->available_antennas_rx/tx` 赋值，所以 `iw phy` 的 `Available Antennas: 0` 不能当作硬件测量；主线以固定 RX `0x3`、TX `0x7` 发 RF_ANTENNA 命令，失败后继续启动。EA3500 实测的两个 AP firmware/interface 后来均启动，故启动阶段 STA firmware 的 `0x2` 返回码尚不能证明 AP 射频不可用。能力位图补丁已针对精确 Linux v6.12 `mwl8k.c` 执行 `patch --dry-run`。
+
+进一步从两份原厂 JFFS2 rootfs 的启动脚本确认，EA3500/EU 的 2.4 GHz 实际策略是 `txantenna 5`、`rxantenna 3` 并关闭 `3x3rate`（原厂注释：2TX/2x3 mode），与主线固定 TX `0x7` 不同。当前能力位图补丁是“按固件报告可用能力”，并非原厂 2.4 GHz `0x5` 策略的等价实现；这两者应分别验证，不能把新补丁描述为复刻原厂优化。后续需确认 mac80211/MWL8K 如何按 band 配置、固件能力与天线链映射，然后建立独立实验，再比较吞吐/稳定性。
+
+原厂用户 VAP 会设置 `ampdutx=1`、`amsdu=1`，但 WMM 与 QoS 都可配置，两个 rootfs 的静态默认 `qos_enable=0`。这不足以证明原厂有主线未具备的聚合或加速能力；HTB/SFQ QoS 属于流量整形，会引入 CPU/吞吐取舍，不应默认移植为性能优化。当前独立 opt-in 构建 [#49692712696](https://github.com/sdzbzyh/EA3500/actions/runs/49692712696) 正在验证能力位图补丁应用与完整编译；常规完整候选构建 [#49692712679](https://github.com/sdzbzyh/EA3500/actions/runs/49692712679) 并行进行，两者结果尚未完成。该补丁不进入默认固件，仍未设备实测，不能宣称提升性能或可靠性；现网 EA3500 不要刷此实验镜像。
 
 ## 受控实验步骤
 

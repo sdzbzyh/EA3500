@@ -1,6 +1,6 @@
 # OpenWrt 25.12 EA3500 构建记录
 
-最后复查：2026-12-15（UTC）
+最后复查：2026-12-16（UTC）
 
 ## 固定源码
 
@@ -24,7 +24,7 @@
 
 ## 完整功能候选与当前 Actions 状态
 
-截至 2026-12-15 UTC，完整候选 run [#49545480767](https://github.com/sdzbzyh/EA3500/actions/runs/49545480767) 已 `completed / success`。固定 OpenWrt source、五个 pinned feeds、首启默认配置、`make defconfig`、源码下载、完整构建、镜像/manifest/仓库检查及 artifact 上传全部通过。产物为 `ea3500-openwrt-25.12-full-candidate-c889da7a18b74eee6a966f17df0211121cd5948f`，24,989,220 bytes，Actions 页面保留 14 天；包含目标输出、SHA-256、feed revisions 和生成的 APK distribution feed 配置。workflow 检查 EA3500 factory image 小于等于 20 MiB，并在设备 manifest 中确认 APK、LuCI package manager、简体中文翻译、ip-bridge、MWL8K firmware。用户已刷入最新产物并提交设备输出：运行 revision 与 pinned OpenWrt 短 hash 匹配；overlay 可用约 6.7 MiB；七类 APK feeds 全部 `apk update` 成功、索引 9,931 包；DSA/VLAN 基础和 1 Gbps LAN/WAN 链路有证据。后续无线状态检查发现两频 AP `up=true` 且加载 AP firmware，但默认 SSID 为开放无加密、regdomain 为 `00`；用户应先设合法地区、WPA2-PSK/AES、关闭 WPS，再测客户端关联/双向流量。Linux 6.12 MWL8K 源码核对发现：驱动不填 `wiphy->available_antennas_*`，所以 `iw phy` 的 0/0 不是物理天线探测；主线对所有卡硬编码 RX `0x3` / TX `0x7`，命令被拒时仍继续初始化。两颗 AP firmware/interface 后续均成功启动，但实际 client traffic 尚未测。EA3500 下游实验补丁 `experimental/mwl8k-cap-derived-antennas.patch` 已对固定 Linux v6.12 `mwl8k.c` 做 dry-run。独立 opt-in workflow [#49691174866](https://github.com/sdzbzyh/EA3500/actions/runs/49691174866) 在 pinned feed 检出步骤失败，尚未到 kernel patch/build；Actions 日志下载遇 EOF，具体错误行不可得。已修正两个 build workflow：在固定 feed commit 不在 shallow clone 时加深 50 commits 再检出。此改动将重新触发独立实验及常规构建；补丁未纳入默认配置、未设备实测，不得宣称收益或刷入。启动命令行仍含旧厂商 MTD/JFFS2 参数，需只读评估；未写 U-Boot/分区。
+截至 2026-12-15 UTC，完整候选 run [#49545480767](https://github.com/sdzbzyh/EA3500/actions/runs/49545480767) 已 `completed / success`。固定 OpenWrt source、五个 pinned feeds、首启默认配置、`make defconfig`、源码下载、完整构建、镜像/manifest/仓库检查及 artifact 上传全部通过。产物为 `ea3500-openwrt-25.12-full-candidate-c889da7a18b74eee6a966f17df0211121cd5948f`，24,989,220 bytes，Actions 页面保留 14 天；包含目标输出、SHA-256、feed revisions 和生成的 APK distribution feed 配置。workflow 检查 EA3500 factory image 小于等于 20 MiB，并在设备 manifest 中确认 APK、LuCI package manager、简体中文翻译、ip-bridge、MWL8K firmware。用户已刷入最新产物并提交设备输出：运行 revision 与 pinned OpenWrt 短 hash 匹配；overlay 可用约 6.7 MiB；七类 APK feeds 全部 `apk update` 成功、索引 9,931 包；DSA/VLAN 基础和 1 Gbps LAN/WAN 链路有证据。两频 AP `up=true` 且 AP firmware 已加载，但实际 client traffic 尚未测。Linux 6.12 MWL8K 源码核对发现：驱动不填 `wiphy->available_antennas_*`，所以 `iw phy` 的 0/0 不是物理天线探测；主线对所有卡硬编码 RX `0x3` / TX `0x7`，命令被拒时仍继续初始化。进一步原厂 rootfs 审计发现 EA3500 2.4 GHz 启动策略为 TX mask `0x5`、RX mask `0x3`、禁用 3x3 rate；该差异已记录为新的、尚未实现/验证的适配候选，现有 capability-derived 实验并非原厂策略的等价实现。两个 feed 浅克隆修复已推送；独立实验 run [#49692712696](https://github.com/sdzbzyh/EA3500/actions/runs/49692712696) 与完整候选 run [#49692712679](https://github.com/sdzbzyh/EA3500/actions/runs/49692712679) 当前仍在构建，尚无最终结果。MWL8K 补丁不进默认配置，未设备实测，不得宣称收益。启动命令行仍含旧厂商 MTD/JFFS2 参数，尚未触及 U-Boot/分区，也不属于当前性能适配实现。
 
 旧 GUI baseline run [#49543430969](https://github.com/sdzbzyh/EA3500/actions/runs/49543430969) 最终在 firmware build 步骤失败；该版本即使构建成功也仅包含 LuCI 与 `ip-bridge`，不是当前完整候选。请勿使用该 run 的任何残留输出替代 full-candidate artifact。
 
@@ -48,10 +48,9 @@
 6. `python3 tools/test_ea3500_firmware.py --openwrt-tree <OpenWrt-25.12-源码目录>` 通过。
 7. Workflow YAML、内嵌 shell 语法、`git diff --check` 和本地工作包一致性检查通过。
 
-## 当前下一步：刷后只读验收
+## 当前下一步：验证构建并完善可证实的下游差异
 
-用户报告 full-candidate 已刷入。下一步先用网线接 EA3500 的 LAN 口，从 LAN 客户端查看 LuCI（默认应为 `http://192.168.1.1`）；如能登录，立即设置唯一强 root 密码、选择实际部署地区并确认界面为简体中文。不要从 WAN 暴露 LuCI/SSH，不要启用 WPS。然后通过 LAN SSH/串口采集脱敏的 board、启动参数、MTD、overlay 空间、APK feeds 更新、DSA 端口/VLAN、MWL8K 无线状态与内核日志，作为新的首启记录。
-
-先执行只读检查及 `apk update`（仅刷新索引，不安装包）；检查更新成功且 `/overlay` 有余量之前，不进行软件包安装，不配置 USB extroot、不跨槽重启、不再刷写。观察之前记录到的 `RF_ANTENNA` / `NVMEM` 无线警告是否仍出现。用户反馈日志并确认 LAN、Wi-Fi 和实际仓库工作后，再安排小步功能测试。
-
-设备主槽备份仍有 uImage payload CRC 不匹配且完整 ECC-corrected NAND dump 缺失；`fw_printenv` 配置也未确认。不要运行 `fw_setenv`，不要保存 U-Boot 环境、改分区或盲目重刷。双 CPU 变体仍须独立构建和验收，不可混入当前默认固件或宣称有性能收益。
+1. 确认 run [#49692712696](https://github.com/sdzbzyh/EA3500/actions/runs/49692712696) 是否通过浅克隆 feed 检出、应用 MWL8K 实验 patch 和 EA3500 镜像构建；并确认 [#49692712679](https://github.com/sdzbzyh/EA3500/actions/runs/49692712679) 常规完整候选是否无回归。
+2. 将原厂明确的 2.4 GHz TX/RX antenna masks 对照 OpenWrt 6.12 MWL8K 机制；区分 GET_HW_SPEC capability、公用 RF_ANTENNA mask 和原厂按频段策略。只有能正确映射到 EA3500 2.4 GHz、且补丁构建后，才创建独立实验变体。
+3. 复核原厂 QoS/bridge-netfilter 行为与当前 OpenWrt 默认实现，筛出实际节省 CPU 或提升吞吐的下游差异；原厂默认 QoS 为关闭，不能把可选整形误当加速。
+4. 所有性能/稳定性收益均需可重复的 A/B 测试证据。当前没有第二无线链 mask、CPU port 6、QoS 或 GPIO 改动进入默认镜像。继续避免修改 U-Boot、分区或设备数据。
