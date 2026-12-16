@@ -111,6 +111,8 @@ jobs:
           grep -q "network.ea3500_cpu_bond.type='bonding'" files/etc/uci-defaults/95-ea3500-cpu-bond
           grep -q "network.ea3500_cpu_bond.ports='eth0'" files/etc/uci-defaults/95-ea3500-cpu-bond
           grep -q "network.ea3500_cpu_bond.ports='eth1'" files/etc/uci-defaults/95-ea3500-cpu-bond
+          grep -q "network.ea3500_cpu_bond_iface.device='bond0'" files/etc/uci-defaults/95-ea3500-cpu-bond
+          grep -q "network.ea3500_cpu_bond_iface.proto='none'" files/etc/uci-defaults/95-ea3500-cpu-bond
           make defconfig
           for symbol in \
             CONFIG_TARGET_kirkwood_generic_DEVICE_linksys_ea3500 \
@@ -132,7 +134,7 @@ jobs:
           - MWL8K capability-derived antenna handling
           - EA3500 2.4 GHz 3RX/2TX profile and TX2 action 3 / mode 0x0505, capability guarded
           - Experimental DTS exposure of switch CPU port 6 / eth1
-          - First boot automatically creates bond0 (balance-xor, layer2+3 hash, miimon 100) over eth0+eth1
+          - First boot configures bond0 (balance-xor, layer2+3 hash, miimon 100) over eth0+eth1 and references it from a proto=none interface so netifd instantiates it
           - Opt-in mv88e6xxx DSA conduit callback enables the CPU-port LAG path; hardware traffic/failover still requires EA3500 validation
           - OEM ap8x.ko and OEM calibrated power tables are NOT included; only statically corroborated antenna behavior is ported into upstream MWL8K
           - This artifact is the integrated test candidate, not production-validated firmware

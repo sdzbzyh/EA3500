@@ -66,7 +66,7 @@ OOM 日志（启动约 50 秒）进一步表明：`hostapd` 在处理 order-0 �
 
 用户确认约 339 秒后的有序重启是主动执行。随后提供的运行内存快照为 MemTotal 53,724 KiB、MemFree 17,492 KiB、MemAvailable 11,736 KiB；zram swap 使用 2,116/26,620 KiB，`mm_stat` 显示有约 1.97 MB 原始数据进入压缩设备；dmesg grep 未命中 OOM 或 MWL8K profile/TX2 确认信息。故 zram 确实活跃且该采样期间无 OOM，尚不足以证明持续高负载稳定；Profile 是否工作仍不明。
 
-本版建议仅做轻量 AP 客户端连通性和并发网络稳定性测试；不要在该版本上手动配置 CPU bond，也不要尝试 eth0/eth1 故障切换。用户尚未报告两个频段客户端实际 DHCP/网关/外网流量是否成功。之后另一份串口日志中，用户确认中间重启是手动的；两次启动均无 OOM，zram swap 分别有约 1,416 KiB / 1,952 KiB 使用，但两次检查 `/proc/net/bonding/bond0` 都报文件不存在。故 CPU-LAG 首启验收当前为失败/未建立，不能做链路聚合或故障切换测试；日志未提供该设备运行镜像的 artifact SHA/构建标记，因此还要用 `/rom/etc/uci-defaults/95-ea3500-cpu-bond` 是否存在及 `uci show network.ea3500_cpu_bond` 确认是旧 artifact 还是默认配置/网络设备创建故障。不要要求用户重贴完整日志，只需针对性读此几个状态。
+本版建议仅做轻量 AP 客户端连通性和并发网络稳定性测试；不要在该版本上手动配置 CPU bond，也不要尝试 eth0/eth1 故障切换。用户尚未报告两个频段客户端实际 DHCP/网关/外网流量是否成功。之后另一份串口日志中，用户确认中间重启是手动的；两次启动均无 OOM，zram swap 分别有约 1,416 KiB / 1,952 KiB 使用，但两次检查 `/proc/net/bonding/bond0` 都报文件不存在。故 CPU-LAG 首启验收当前为失败/未建立，不能做链路聚合或故障切换测试。用户随后只读检查已确认 `/rom/etc/uci-defaults/95-ea3500-cpu-bond` 存在且 `network.ea3500_cpu_bond` 的 bond 参数已写入；netifd 注册 bonding handler，但没有 `bond0` netdev。根因定位为配置只定义了一个未被逻辑接口引用的设备，netifd 没有实例化它。修正将为 `bond0` 增加 `proto none` 的 network interface 引用，使 netifd 在启动时真正创建 bond；必须重新构建并再实测。
 
 ## 之前的本地构建尝试
 
