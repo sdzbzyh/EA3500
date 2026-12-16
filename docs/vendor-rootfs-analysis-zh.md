@@ -21,7 +21,9 @@
 
 两份原厂 JFFS2 rootfs 的 EA3500 启动脚本将 **2.4 GHz** 设为 `txantenna 5`、`rxantenna 3`，并关闭 `3x3rate`；注释明确写作“2TX(2x3 mode)”。这里 `rxantenna 3` 是原厂私有驱动的选择枚举，不是 Linux 的位图 `0x3`：公开 Marvell v5 参考驱动（代码版本 6.5.0.3；并非 rootfs 内 `5.1.0.6-W8366` 专有模块的精确源码）的注释将 RX mode 3 解释为 ABC，并把 RX chainmask `0x7` 映射为 mode 3、chainmask `0x3` 映射为 mode 2（AB）；这与原厂“2TX/2x3 mode”注释一致，但私有目标二进制是否完全相同仍待实机验证。因此，按可核实的 2x3 语义对接 MWL8K 时，目标是 TX mask `0x5`（链路 0、2）和 RX mask `0x7`（三条 RX 链），不能把原厂命令参数数值直接当作 mask。此映射比早先实验中的 RX `0x3` 更符合原厂注释和驱动映射，实验 patch 已据此修正。
 
-另一个重要证据来自两份 rootfs 随附的区域功率表：所有 2.4 GHz FCC/CE 信道行的末列均为 `0x505`。公开 Marvell v5 驱动将功率表末列解析为 `txantenna2`，按当前信道选中该字段，再用 RF_ANTENNA action `TX2=3` 发给 firmware；注释说明该独立参数服务于特定 MCS 速率组。故 EA3500 原厂 2.4 GHz 的实际辅助 TX2 值可从随附表格确认是 `0x0505`，不是此前仅看到的通用默认 `0x0203`。这里将 `0x0505` 视作不透明的原厂 command mode，不擅自拆解其 bit-field。主线 MWL8K 使用同一 RF_ANTENNA opcode/字段结构，实验 patch 现在只在 EA3500 AP firmware、2.4 GHz radio 且 firmware capability 同时含 RX `0x7`、TX `0x5` 时附加 action 3 / mode `0x0505`，并在信道配置变化后重发该 per-channel 设置；同时把 HT 能力广告设为 3RX/2TX。目标固件对 TX2 action 的兼容性仍须实机日志确认。区域表在 5 GHz 使用不同值，故该动作严格限制在识别出的 2.4 GHz radio，5 GHz 不改。以上是适配依据，不是性能提升证据。
+另一个重要证据来自两份 rootfs 随附的区域功率表：所有 2.4 GHz FCC/CE 信道行的末列均为 `0x0505`。此前只用公开 Marvell v5 参考驱动解释该字段；现在对两槽原厂 `ap8x.ko` 本身也做了 ARM ELF 符号/重定位检查和反汇编交叉验证：两个二进制的 `wlFwApplySettings` 都以 action 1、2、3 调用 `wlFwSetAntenna`，action 3 调用位于常规 TX-power 设置之后；`wlFwSetAntenna` 的 action-3 分支从对象偏移 `0x130` 所指数据读取两个字节并写入 RF_ANTENNA 命令 mode 字段。结合功率表布局及公开 loader 的字段映射，这与 `txAntenna2` 语义相符；专有模块没有可供直接确认该结构成员名称的调试类型信息。`loadtxpwrtable` 处理路径也在两个模块中存在。两模块 SHA-256 分别为 rootfs1 `409e81c5f81257c28503489ed55eafb3b21c2b1ddbdd95271a4138ec55433cf9`、rootfs2 `1bdf9633bdcb96e8354b84bdb1ebff066649b183191c9667f488a358def42bd5`；模块仅在 `/tmp` 临时提取分析，没有复制进仓库。由 rootfs 直接配置及其配套驱动共同确认：原厂 2.4 GHz 辅助 TX2 mode 是 `0x0505`，不是通用默认 `0x0203`。该值按不透明 command mode 处理，不擅自拆解 bit-field。
+
+因此，TX2 action 3 的存在与调用语义已经由**EA3500 原厂二进制本身**确认；尚未确认的是 OpenWrt 使用的不同版本 MWL8366 AP firmware 对同一动作的兼容性。主线 MWL8K 实验 patch 仅在 EA3500 AP firmware、明确 2.4 GHz radio 且 firmware capability 同时含 RX `0x7`、TX `0x5` 时发送 action 3 / mode `0x0505`，并在信道配置变化后重发该 per-channel 设置；同时把 HT 能力广告设为 3RX/2TX。区域表在 5 GHz 使用不同 TX2 值，故该动作严格限制在识别出的 2.4 GHz radio，5 GHz 不改。以上是适配依据，不是性能提升证据。
 
 同一用户态服务还启用 `ampdutx`、`amsdu` 和 WMM；这些属于 802.11 聚合/QoS能力开关，不是可直接移植的优势结论，需核对当前 mac80211/MWL8K 默认行为是否等价，避免重复设置或改变兼容性。`frame_burst` 默认值由用户配置决定，不视作原厂固定性能优化。
 
@@ -60,7 +62,7 @@ rootfs 还包含原厂 JNAP 管理界面、`syscfg`/`sysevent` 服务框架、�
 | 原厂发现 | 处理方式 | 状态 |
 |---|---|---|
 | 两个 PCI 无线 ID 对应 MWL8366 | 25.12 EA3500 profile + `kmod-mwl8k` + 依赖固件 | 已写入构建种子；待编译和实机验收 |
-| 原厂 EA3500 2.4 GHz `txantenna 5`、`rxantenna 3`、`3x3rate 0`；区域功率表末列 `txantenna2=0x505` | 将 RX enum 3 映射为三链 mask `0x7`，主 TX mask `0x5`，并在独立 opt-in 实验里测试 TX2 action 3 / mode `0x0505`；只在设备、AP firmware、频段和 firmware capability 符合时启用 | 两个 rootfs 表和公开 Marvell v5 命令映射已交叉核对；两补丁在 v6.12.121 精确 `mwl8k.c` 上按序应用通过。无完整 OpenWrt tree dry-run、编译或射频验证 |
+| 原厂 EA3500 2.4 GHz `txantenna 5`、`rxantenna 3`、`3x3rate 0`；区域功率表末列 `txantenna2=0x0505` | 将 RX enum 3 映射为三链 mask `0x7`，主 TX mask `0x5`，并在独立 opt-in 实验里测试 TX2 action 3 / mode `0x0505`；只在设备、AP firmware、频段和 firmware capability 符合时启用 | rootfs 启动脚本、两槽区域表、两份原厂 `ap8x.ko` 的 ELF/重定位/反汇编及公开 Marvell v5 映射已交叉核对；两补丁在 v6.12.121 精确 `mwl8k.c` 上按序应用通过。无完整 OpenWrt tree dry-run、编译或射频验证 |
 | 原厂 AP 用户 VAP 开启 AMPDU/AMSDU；系统默认 QoS 关闭 | 对照 mac80211 默认行为，避免重复启用；不移植旧 HTB/SFQ 默认作为加速 | 只读审计完成；未发现可直接转成默认性能适配的差异 |
 | FCC/CE 区域表由 SKU 选择 | 通用镜像不写死国家；按用户所在地配置 OpenWrt regulatory domain | 写入适配说明；尚未做板上测试 |
 | WPS/Reset、power LED | 使用上游 DTS，不复用 `bdutil` | 上游已有；需实测每项 GPIO |
