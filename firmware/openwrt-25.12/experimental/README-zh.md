@@ -15,6 +15,7 @@
 
 - `ea3500-dual-cpu.patch`：只在实验 DTS 中把 switch port 6 / Kirkwood `eth1` 暴露为第二 CPU 链路。
 - `ea3500-dual-cpu.config.fragment`：可选地加入 Linux bonding 模块；不要并入默认 `ea3500.config.seed`。
+- `.github/workflows/ea3500-integrated-experiments.yml`：把完整功能种子、MWL8K 两补丁、CPU port 6 DTS 实验及 bonding 模块合并进一个 opt-in 构建 artifact。该 artifact 便于统一验证构建/启动，并不配置 bond 或 LAN/WAN conduit，不能据此声称双链路已能转发。
 - `mwl8k-cap-derived-antennas.patch`：针对 full-candidate 观察到的 MWL8K 天线诊断问题，改为公开并使用 firmware `GET_HW_SPEC` 报告的 RX/TX 能力位图，替代无差别硬编码 RX `0x3` / TX `0x7`，并输出实际采用的 mask。
 - `mwl8k-ea3500-2tx-profile.patch`：将原厂明确的 EA3500 PCI IDs `11ab:2a41/2a42` 与 firmware band capability 组合识别；仅当 AP firmware 运行、radio 明确为 2.4 GHz 且 firmware 同时报出 RX mask `0x7`、TX mask `0x5` 时，启用原厂 3RX/2TX profile：RX `0x7`、主 TX `0x5`、TX2 action 3/mode `0x0505`，HT stream advertisement 为 3RX/2TX；信道切换后重发 TX2 mode。RX `0x7` 来自原厂 `rxantenna 3` 的 mode 映射，不是原样复制参数数字。目标链不全时回退到 firmware capability 并记录 warning；5 GHz 不改。
 

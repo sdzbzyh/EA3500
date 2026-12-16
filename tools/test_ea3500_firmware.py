@@ -18,6 +18,7 @@ PATCH = BASE / "experimental" / "ea3500-dual-cpu.patch"
 MWL8K_PATCH = BASE / "experimental" / "mwl8k-cap-derived-antennas.patch"
 MWL8K_EA3500_PATCH = BASE / "experimental" / "mwl8k-ea3500-2tx-profile.patch"
 MWL8K_WORKFLOW = ROOT / ".github" / "workflows" / "ea3500-mwl8k-experiment.yml"
+INTEGRATED_WORKFLOW = ROOT / ".github" / "workflows" / "ea3500-integrated-experiments.yml"
 FRAGMENT = BASE / "experimental" / "ea3500-dual-cpu.config.fragment"
 LUCI_DEFAULT = BASE / "files" / "etc" / "uci-defaults" / "99-luci-zh-cn"
 WORKFLOW = ROOT / ".github" / "workflows" / "ea3500-openwrt-build.yml"
@@ -147,6 +148,16 @@ def main() -> int:
                    "mwl8k-ea3500-2tx-profile.patch"]:
         require(marker in experiment_workflow,
                 f"opt-in MWL8K workflow missing ordered patch {marker!r}")
+    integrated_workflow = INTEGRATED_WORKFLOW.read_text(encoding="utf-8")
+    for marker in ["ea3500-dual-cpu.patch", "ea3500-dual-cpu.config.fragment",
+                   "204-mwl8k-cap-derived-antennas.patch",
+                   "205-mwl8k-ea3500-2tx-profile.patch",
+                   "CONFIG_PACKAGE_kmod-bonding", "CONFIG_PACKAGE_luci",
+                   "INTEGRATED-EXPERIMENT-CONTENTS.txt", "20 * 1024 * 1024"]:
+        require(marker in integrated_workflow,
+                f"integrated experiment workflow missing {marker!r}")
+    require("cp \"$GITHUB_WORKSPACE/firmware/openwrt-25.12/experimental/ap8x.ko\"" not in integrated_workflow,
+            "legacy OEM ap8x.ko must not be injected into the Linux 6.12 image")
     if args.mwl8k_source:
         require(args.mwl8k_source.is_file() and args.mwl8k_source.name == "mwl8k.c",
                 "--mwl8k-source must name an exact mwl8k.c file")
