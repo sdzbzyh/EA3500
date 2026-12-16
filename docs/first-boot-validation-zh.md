@@ -54,6 +54,14 @@ full-candidate run [#49545480767](https://github.com/sdzbzyh/EA3500/actions/runs
 - 无线的后续状态输出显示两个 AP 都 `up=true`、`disabled=false`、`retry_setup_failed=false`，接口为 `phy0-ap0` / `phy1-ap0`，并加载了 88W8366 AP firmware 5.2.8.17。因此驱动进入 AP 模式；但这**仍不是实际射频收发验收**。默认两个 SSID 均为 `OpenWrt` 且 `encryption=none`（无密码），无线监管域仍是 `00`；这是当前最高优先级安全问题，应先关闭或配置安全后再测试。先前 `iw phy` 的两颗 radio Available Antennas 均 TX 0/RX 0，启动阶段仍报 `RF_ANTENNA` command error `0x2`，需在安全测试后继续查；最近提供的过滤日志未见 NVMEM 错误，但不能以此证明校准完整。
 - `/proc/cmdline` 还携带旧式厂商 `mtdparts`/JFFS2 root 参数，与当前设备树分区及实际 SquashFS/UBI 挂载方式不一致；现有系统已成功启动，先不改环境或重启，保留为待审的 U-Boot/启动参数问题。
 
+### 主线 MWL8K 与 EA3500 实测的差异（源码审计）
+
+对照 OpenWrt 固定版本包含的 Linux 6.12 `mwl8k` 驱动后，之前把 `iw phy` 的 antenna 0/0 直接当成硬件无天线是不准确的：主线驱动没有给 `wiphy->available_antennas_rx/tx` 赋值，所以 `iw` 显示的是未报告的能力位图，不是物理天线探测值。驱动在 `mwl8k_probe_hw()` 中对所有卡固定发送 RX mask `0x3`、TX mask `0x7`；命令失败时只报 warning 并继续初始化。与此同时，它从 `GET_HW_SPEC` 的 firmware capability 位计算 MCS stream 数，但没有将这些位图用于 RF_ANTENNA mask，也没有报告给 `iw`。
+
+因此，用户日志中的 `RF_ANTENNA error 0x2` 证明当前 firmware 拒绝了该命令参数，但**不能单独证明射频链路坏了**。日志随后显示两颗 AP firmware 成功加载、`wifi status` 两个 AP interface 都 `up` 且无 setup retry failure；仍须用客户端实际关联/双向数据判定可用性。真实的 EA3500 下游改进方向是从各卡 firmware 能力位计算并报告 RX/TX antenna masks、使用与该卡匹配的命令 mask，并保留错误诊断。实验实现已写入 [`mwl8k-cap-derived-antennas.patch`](../firmware/openwrt-25.12/experimental/mwl8k-cap-derived-antennas.patch)，并对精确 Linux v6.12 `mwl8k.c` 做 `patch --dry-run`；尚未集成进 OpenWrt kernel patch series、编译或设备实测，不能宣称性能/可靠性提升。
+
+源码依据：[Linux v6.12 MWL8K capability/HT stream 解析](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/marvell/mwl8k.c#L2376-L2462)、[RF_ANTENNA 固定 mask 与忽略失败继续初始化](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/marvell/mwl8k.c#L5982-L5988)。这是针对 EA3500 当前日志的主线差异分析，而不是一般的 OpenWrt 建议。
+
 ### 当前安全与下一步
 
 用户贴出的 `/proc/cmdline` 含设备序列号、UUID、MAC 与 WPS PIN 等唯一数据，本仓库不保存其值。该 WPS PIN 应视为已泄露：若 WPS 开启，立即在 LuCI 关闭 WPS；不要再次分享未脱敏日志。最新无线状态还确认两频 AP 目前都以相同的 `OpenWrt` SSID **无加密开放**，且无线国家码为 `00`。请立即从有线 LAN 登录 LuCI：先选设备实际部署地区，然后给两频 AP 配置 WPA2-Personal/PSK（AES/CCMP）长随机密码、关闭 WPS；若暂时不能安全配置，就先在 LuCI 关闭无线。不要继续使用开放 AP。设置唯一强 root 密码，管理端只留在 LAN，不要开放到 WAN。

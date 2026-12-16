@@ -5,14 +5,17 @@ from __future__ import annotations
 import argparse
 import csv
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "firmware" / "openwrt-25.12"
 SEED = BASE / "ea3500.config.seed"
 PATCH = BASE / "experimental" / "ea3500-dual-cpu.patch"
+MWL8K_PATCH = BASE / "experimental" / "mwl8k-cap-derived-antennas.patch"
 FRAGMENT = BASE / "experimental" / "ea3500-dual-cpu.config.fragment"
 LUCI_DEFAULT = BASE / "files" / "etc" / "uci-defaults" / "99-luci-zh-cn"
 WORKFLOW = ROOT / ".github" / "workflows" / "ea3500-openwrt-build.yml"
@@ -41,7 +44,9 @@ def parse_config(path: Path) -> dict[str, str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--openwrt-tree", type=Path,
-                        help="optional clean OpenWrt 25.12 checkout; dry-run experimental patch")
+                        help="optional clean OpenWrt 25.12 checkout; dry-run experimental DTS patch")
+    parser.add_argument("--mwl8k-source", type=Path,
+                        help="optional exact Linux v6.12 mwl8k.c; dry-run antenna capability patch")
     args = parser.parse_args()
 
     cfg = parse_config(SEED)
@@ -104,6 +109,36 @@ def main() -> int:
     require("CONFIG_PACKAGE_kmod-bonding" not in cfg,
             "bonding must remain opt-in, outside the default image")
     print("PASS: dual-CPU change is isolated as an opt-in DTS patch + bonding fragment")
+
+    mwl8k_patch = MWL8K_PATCH.read_text(encoding="utf-8")
+    for marker in ["available_antennas_rx", "available_antennas_tx",
+                   "MWL8K_CAP_RX_ANTENNA_MASK", "MWL8K_CAP_TX_ANTENNA_MASK",
+                   "Firmware antenna masks", "rx_antenna_mask", "tx_antenna_mask"]:
+        require(marker in mwl8k_patch, f"MWL8K experimental patch missing {marker!r}")
+    added_mwl8k_lines = "\n".join(line[1:] for line in mwl8k_patch.splitlines()
+                                   if line.startswith("+") and not line.startswith("+++"))
+    require("MWL8K_RF_ANTENNA_RX, 0x3" not in added_mwl8k_lines
+            and "MWL8K_RF_ANTENNA_TX, 0x7" not in added_mwl8k_lines,
+            "MWL8K experiment still uses unconditional antenna masks")
+    require("mwl8k-cap-derived-antennas.patch" not in WORKFLOW.read_text(encoding="utf-8"),
+            "unverified MWL8K experiment must not leak into the default firmware build")
+    if args.mwl8k_source:
+        require(args.mwl8k_source.is_file() and args.mwl8k_source.name == "mwl8k.c",
+                "--mwl8k-source must name an exact mwl8k.c file")
+        with tempfile.TemporaryDirectory(prefix="ea3500-mwl8k-patch-") as tmp:
+            tree = Path(tmp)
+            target = tree / "drivers" / "net" / "wireless" / "marvell" / "mwl8k.c"
+            target.parent.mkdir(parents=True)
+            shutil.copy2(args.mwl8k_source, target)
+            result = subprocess.run(
+                ["patch", "--dry-run", "--batch", "-p1", "-d", str(tree)],
+                input=mwl8k_patch, text=True, capture_output=True, check=False,
+            )
+            if result.returncode:
+                raise AssertionError("MWL8K patch dry-run failed:\\n" + result.stdout + result.stderr)
+        print("PASS: experimental antenna-capability patch applies to the supplied mwl8k.c")
+    else:
+        print("SKIP: MWL8K patch dry-run (pass --mwl8k-source PATH to run it)")
 
     with INVENTORY.open("r", encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f))

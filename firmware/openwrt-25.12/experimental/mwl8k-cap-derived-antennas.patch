@@ -1,0 +1,78 @@
+--- a/drivers/net/wireless/marvell/mwl8k.c
++++ b/drivers/net/wireless/marvell/mwl8k.c
+@@ -2382,6 +2382,8 @@
+ #define MWL8K_CAP_SHORTGI_20MHZ		0x00200000
+ #define MWL8K_CAP_RX_ANTENNA_MASK	0x000e0000
+ #define MWL8K_CAP_TX_ANTENNA_MASK	0x0001c000
++#define MWL8K_CAP_RX_ANTENNA_SHIFT	17
++#define MWL8K_CAP_TX_ANTENNA_SHIFT	14
+ #define MWL8K_CAP_DELAY_BA		0x00003000
+ #define MWL8K_CAP_MIMO			0x00000200
+ #define MWL8K_CAP_40MHZ			0x00000100
+@@ -2446,6 +2448,14 @@
+ 	if (priv->caps)
+ 		return;
+ 
++	/* Expose the firmware-reported antenna chain masks to nl80211. */
++	hw->wiphy->available_antennas_rx =
++		(caps & MWL8K_CAP_RX_ANTENNA_MASK) >>
++		MWL8K_CAP_RX_ANTENNA_SHIFT;
++	hw->wiphy->available_antennas_tx =
++		(caps & MWL8K_CAP_TX_ANTENNA_MASK) >>
++		MWL8K_CAP_TX_ANTENNA_SHIFT;
++
+ 	if ((caps & MWL8K_CAP_2GHZ4) || !(caps & MWL8K_CAP_BAND_MASK)) {
+ 		mwl8k_setup_2ghz_band(hw);
+ 		if (caps & MWL8K_CAP_MIMO)
+@@ -5883,6 +5893,8 @@
+ 	struct mwl8k_priv *priv = hw->priv;
+ 	int rc = 0;
+ 	int i;
++	u32 rx_antenna_mask;
++	u32 tx_antenna_mask;
+ 
+ 	if (priv->ap_fw) {
+ 		priv->rxd_ops = priv->device_info->ap_rxd_ops;
+@@ -5979,13 +5991,35 @@
+ 		goto err_free_irq;
+ 	}
+ 
+-	/* Configure Antennas */
+-	rc = mwl8k_cmd_rf_antenna(hw, MWL8K_RF_ANTENNA_RX, 0x3);
+-	if (rc)
+-		wiphy_warn(hw->wiphy, "failed to set # of RX antennas");
+-	rc = mwl8k_cmd_rf_antenna(hw, MWL8K_RF_ANTENNA_TX, 0x7);
+-	if (rc)
+-		wiphy_warn(hw->wiphy, "failed to set # of TX antennas");
++	/* Configure only the antenna chains reported by this firmware. */
++	rx_antenna_mask = (priv->caps & MWL8K_CAP_RX_ANTENNA_MASK) >>
++			  MWL8K_CAP_RX_ANTENNA_SHIFT;
++	tx_antenna_mask = (priv->caps & MWL8K_CAP_TX_ANTENNA_MASK) >>
++			  MWL8K_CAP_TX_ANTENNA_SHIFT;
++	wiphy_info(hw->wiphy, "Firmware antenna masks: RX %#x TX %#x\n",
++		   rx_antenna_mask, tx_antenna_mask);
++
++	if (rx_antenna_mask) {
++		rc = mwl8k_cmd_rf_antenna(hw, MWL8K_RF_ANTENNA_RX,
++					  rx_antenna_mask);
++		if (rc)
++			wiphy_warn(hw->wiphy,
++				   "failed to set RX antenna mask %#x", rx_antenna_mask);
++	} else {
++		wiphy_warn(hw->wiphy,
++			   "firmware reports no RX antenna capability; skipping configuration");
++	}
++
++	if (tx_antenna_mask) {
++		rc = mwl8k_cmd_rf_antenna(hw, MWL8K_RF_ANTENNA_TX,
++					  tx_antenna_mask);
++		if (rc)
++			wiphy_warn(hw->wiphy,
++				   "failed to set TX antenna mask %#x", tx_antenna_mask);
++	} else {
++		wiphy_warn(hw->wiphy,
++			   "firmware reports no TX antenna capability; skipping configuration");
++	}
+ 
+ 
+ 	/* Disable interrupts */

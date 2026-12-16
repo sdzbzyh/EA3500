@@ -15,8 +15,11 @@
 
 - `ea3500-dual-cpu.patch`：只在实验 DTS 中把 switch port 6 / Kirkwood `eth1` 暴露为第二 CPU 链路。
 - `ea3500-dual-cpu.config.fragment`：可选地加入 Linux bonding 模块；不要并入默认 `ea3500.config.seed`。
+- `mwl8k-cap-derived-antennas.patch`：针对 full-candidate 观察到的 MWL8K 天线诊断问题，改为公开并使用 firmware `GET_HW_SPEC` 报告的 RX/TX 能力位图，替代无差别硬编码 RX `0x3` / TX `0x7`，并输出实际采用的 mask。
 
-补丁已针对固定的 OpenWrt 25.12 EA3500 DTS 做 `patch --dry-run`，但**没有编译 DTB，也没有设备实测**。补丁不是刷机文件。
+DTS 双 CPU 补丁已针对固定 OpenWrt 25.12 EA3500 DTS 做 `patch --dry-run`，但**没有编译 DTB，也没有设备实测**。
+
+MWL8K 源码审计发现主线 Linux 6.12 没有给 `wiphy->available_antennas_rx/tx` 赋值，所以 `iw phy` 的 `Available Antennas: 0` 不能当作硬件测量；主线以固定 RX `0x3`、TX `0x7` 发 RF_ANTENNA 命令，失败后继续启动。EA3500 实测的两个 AP firmware/interface 后来均启动，故启动阶段 STA firmware 的 `0x2` 返回码尚不能证明 AP 射频不可用。能力位图补丁已针对精确 Linux v6.12 `mwl8k.c` 执行 `patch --dry-run`，但**没有编译、没有生成镜像、没有在设备实测**；它仍是实验补丁，尚未纳入默认配置/构建 workflow，也不能宣称提升性能或可靠性。等待先验证加密 AP 下的真实关联/双向流量，再决定是否为此实验重建镜像。
 
 ## 受控实验步骤
 
