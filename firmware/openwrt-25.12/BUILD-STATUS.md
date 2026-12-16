@@ -38,7 +38,11 @@
 
 ## 64 MiB RAM OOM 日志与修复
 
-用户提供的脱敏日志表明，sysupgrade 成功写入 kernel2/rootfs2、随后从 kernel2 校验并启动；因此本次不是刷写失败。Watchdog 的 `CARDRESET` 提示和 ramdisk 阶段 `/dev`、`/tmp` busy 卸载提示没有阻止升级。真正问题是两次 OOM：第一次在并行 package-manager/APK 进程工作时杀死一个 `apk` 进程；第二次在双 radio 启动期间杀死 `mac80211.sh`，虽然两个 AP firmware 随后都报告加载并进入 bridge forwarding，但启动配置进程已被 OOM 终止。两次日志均显示无 swap。为处理已观察到的问题，配置种子新增 OpenWrt `zram-swap` 包，并在首启启用默认压缩 swap（约检测 RAM 的一半，按需分配），三个 image workflow 对包清单/seed 作检查。待新的默认与集成构建完成后，仍须从 `/proc/swaps`、`free` 和 `dmesg` 确认板上实际内存压力是否改善；目前未要求或执行重刷。
+用户提供的脱敏日志表明，sysupgrade 成功写入 kernel2/rootfs2、随后从 kernel2 校验并启动；因此本次不是刷写失败。Watchdog 的 `CARDRESET` 提示和 ramdisk 阶段 `/dev`、`/tmp` busy 卸载提示没有阻止升级。当前运行镜像显示 `r0-efb7da7`，`/proc/swaps` 为空；这是尚未包含 zram 的旧镜像状态，不是新修正版的实测结果。
+
+OOM 日志（启动约 50 秒）进一步表明：`hostapd` 在处理 order-0 的文件页缺页时触发 global OOM；OOM 选择杀死的 `mac80211.sh` 只有约 868 KiB anon RSS，不能据此认定它是内存消耗大户。触发点不是 RAM 已完全耗尽：当时仍有 25,180 KiB free，但同时报告 watermark boost 18,432 KiB、min 26,624 KiB、low 28,672 KiB、high 30,720 KiB，且没有 swap。故应优先追查内核分配水位/boost与 64 MiB 低内存配置的交互；目前不能把问题简单归因为 APK 并发，也不能声称 zram 一定解决。`mac80211.sh` 被杀后，稍后两个 AP 接口都进入 bridge forwarding，但这只证明接口/桥接状态，不能证明无线客户端和流量可用。另一次启动的 APK OOM 是独立的内存压力证据。
+
+为缓解匿名用户态页占用，配置种子新增 OpenWrt `zram-swap` 包，并在首启启用默认压缩 swap（约检测 RAM 的一半，按需分配），三个 image workflow 对包清单/seed 作检查。需待新默认与集成镜像构建通过后再计划验证；不能把 zram 当成已经验证的根因修复。目前没有执行重刷，保持设备当前可启动状态。
 
 ## 之前的本地构建尝试
 
