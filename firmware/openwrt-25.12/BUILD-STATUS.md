@@ -24,11 +24,13 @@
 
 ## 完整功能候选与当前 Actions 状态
 
-截至 2026-12-15 UTC，旧 GUI baseline run [#49543430969](https://github.com/sdzbzyh/EA3500/actions/runs/49543430969) 仍在 `Build firmware`，最近一次查询为 `in_progress`；源码/configuration/download 步骤通过。该运行对应提交 `4df9374a552f5ec7e6de87be8c36fced9c5fd4c8`，只包含 LuCI 与 `ip-bridge`，不是下述新要求的完整候选。更新后的 workflow 不会取消它。完整候选 run [#49545480767](https://github.com/sdzbzyh/EA3500/actions/runs/49545480767) 于 12:58 UTC 触发；Actions runner 依赖、固定 OpenWrt 检出、五个 pinned feeds 更新/检出/安装、首启 defaults 注入和 `make defconfig` 配置断言均已通过，`Download package sources` 已通过，当前在 `Build firmware`。之后仍需复查完整编译、镜像/manifest/仓库验证和 artifact 上传结果。
+截至 2026-12-15 UTC，完整候选 run [#49545480767](https://github.com/sdzbzyh/EA3500/actions/runs/49545480767) 已 `completed / success`。固定 OpenWrt source、五个 pinned feeds、首启默认配置、`make defconfig`、源码下载、完整构建、镜像/manifest/仓库检查及 artifact 上传全部通过。产物为 `ea3500-openwrt-25.12-full-candidate-c889da7a18b74eee6a966f17df0211121cd5948f`，24,989,220 bytes，Actions 页面保留 14 天；包含目标输出、SHA-256、feed revisions 和生成的 APK distribution feed 配置。workflow 检查 EA3500 factory image 小于等于 20 MiB，并在设备 manifest 中确认 APK、LuCI package manager、简体中文翻译、ip-bridge、MWL8K firmware。用户已报告刷入最新产物，但尚未提供刷后实机日志/功能验收结果。
 
-新配置已准备：LuCI package manager、APK/mBed TLS、简体中文翻译选择及首次启动 UCI 默认语言、全量 OpenWrt feeds 更新并按 [`feeds.lock`](feeds.lock) 固定五个 feed commit 后安装、USB mass-storage/ext4/block-mount、DSA bridge 工具。workflow 将校验 defconfig 保留这些选择，构建后检查 EA3500 factory image 不超 20 MiB 槽上限、manifest 中含包管理器/中文翻译/MWL8K firmware/bridge，并生成镜像 SHA-256；不应用双 CPU 实验 patch。闭源组件评估记录在 [`closed-source-components-zh.md`](../../docs/closed-source-components-zh.md)：旧原厂驱动 ABI 不匹配且没有可验证再分发许可，因此未盲目移植；沿用许可明确的上游 MWL8K 路线。
+旧 GUI baseline run [#49543430969](https://github.com/sdzbzyh/EA3500/actions/runs/49543430969) 最终在 firmware build 步骤失败；该版本即使构建成功也仅包含 LuCI 与 `ip-bridge`，不是当前完整候选。请勿使用该 run 的任何残留输出替代 full-candidate artifact。
 
-这只解决了“具备通过匹配官方仓库安装软件的配置基础”，不等于无条件安装任意包。设备只有 64 MiB NAND、双槽各 20 MiB（4 MiB kernel + 16 MiB UBI/rootfs）、64 MiB RAM；overlay 余量有限。候选还没有实测 feed URL/签名更新、在线安装卸载或 USB extroot。文档明确这些边界，且不自动切换 extroot。当前候选未构建和实机验收；保持只做串口/TFTP RAM 启动审查的顺序，不要再次刷写或修改 U-Boot/分区。
+完整候选选择 LuCI package manager、APK/mBed TLS、简体中文翻译和首次启动 UCI 默认语言、五个固定 commits 的 OpenWrt feeds、USB mass-storage/ext4/block-mount、DSA bridge 工具；不应用双 CPU 实验 patch。闭源组件评估记录在 [`closed-source-components-zh.md`](../../docs/closed-source-components-zh.md)：原厂驱动 ABI 不匹配且无可验证再分发许可，因此未盲目移植；使用上游 MWL8K 路线。
+
+构建验证只证明 image/manifest/仓库配置通过，不等于实机已经验证在线 feed 签名更新、安装/卸载、无线、USB extroot 或稳定性。设备只有 64 MiB NAND、双槽各 20 MiB（4 MiB kernel + 16 MiB UBI/rootfs）和 64 MiB RAM；overlay 余量有限。用户已经刷入，因此接下来的工作是先收集只读信息、验证 LAN/LuCI/APK feed，再逐步做无线、各端口与 USB 测试；暂不再次刷写、重启到另一槽或改 U-Boot/分区。
 
 ## 之前的本地构建尝试
 
@@ -46,9 +48,10 @@
 6. `python3 tools/test_ea3500_firmware.py --openwrt-tree <OpenWrt-25.12-源码目录>` 通过。
 7. Workflow YAML、内嵌 shell 语法、`git diff --check` 和本地工作包一致性检查通过。
 
-## 下一步
+## 当前下一步：刷后只读验收
 
-- 从 Actions artifact 下载镜像和 SHA-256 清单，独立复核文件名、镜像类型、哈希以及内核/rootfs 分区尺寸，再决定是否进行仅 RAM 的串口/TFTP 启动。
-- 实机前先解决主槽备份 payload CRC 警告，取得完整 ECC-corrected NAND 备份，并验证串口/TFTP 救援与原厂恢复流程。
-- RAM 启动先验收默认 baseline 的 radio 校准、地区/功率、端口/VLAN、USB、重启与稳定性；目前没有刷写或实机验证。
-- 双 CPU 变体仍须单独构建并经串口/TFTP 验收端口映射、LAN/WAN 隔离、故障回退、吞吐及长时间稳定性，不可混入默认固件或宣称性能增益。
+用户报告 full-candidate 已刷入。下一步先用网线接 EA3500 的 LAN 口，从 LAN 客户端查看 LuCI（默认应为 `http://192.168.1.1`）；如能登录，立即设置唯一强 root 密码、选择实际部署地区并确认界面为简体中文。不要从 WAN 暴露 LuCI/SSH，不要启用 WPS。然后通过 LAN SSH/串口采集脱敏的 board、启动参数、MTD、overlay 空间、APK feeds 更新、DSA 端口/VLAN、MWL8K 无线状态与内核日志，作为新的首启记录。
+
+先执行只读检查及 `apk update`（仅刷新索引，不安装包）；检查更新成功且 `/overlay` 有余量之前，不进行软件包安装，不配置 USB extroot、不跨槽重启、不再刷写。观察之前记录到的 `RF_ANTENNA` / `NVMEM` 无线警告是否仍出现。用户反馈日志并确认 LAN、Wi-Fi 和实际仓库工作后，再安排小步功能测试。
+
+设备主槽备份仍有 uImage payload CRC 不匹配且完整 ECC-corrected NAND dump 缺失；`fw_printenv` 配置也未确认。不要运行 `fw_setenv`，不要保存 U-Boot 环境、改分区或盲目重刷。双 CPU 变体仍须独立构建和验收，不可混入当前默认固件或宣称有性能收益。

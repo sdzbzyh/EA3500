@@ -1,6 +1,6 @@
 # EA3500 首次实机启动记录（脱敏）
 
-记录来源：用户在刷入 OpenWrt 25.12 官方 EA3500 factory 镜像后的串口日志（2026-12-15）。原始日志含设备唯一信息，未复制到仓库；以下仅保存脱敏后的技术结论。
+历史记录来源：用户在 2026-12-15 刷入早期 OpenWrt 25.12 官方 EA3500 headless baseline 后提供的串口日志。它不是后来构建并刷入的 full-candidate。原始日志含设备唯一信息，未复制到仓库；以下保留旧版现象作为对照。Full-candidate run #49545480767 已构建成功，用户报告已刷入；其设备级验收尚待新的脱敏日志确认，当前状态见 [`BUILD-STATUS.md`](../firmware/openwrt-25.12/BUILD-STATUS.md)。
 
 ## 首启通过项
 
@@ -39,4 +39,29 @@ rfkill list
 logread | grep -E 'mwl8k|RF_ANTENNA|NVMEM|mv88e|link'
 ```
 
-如需确认启动槽与 U-Boot 内核读取长度，在串口监控下安排受控重启、打断到 U-Boot 提示符，只执行只读 `printenv nandboot altnandboot bootcmd`。先核对实际值与已刷镜像的布局；未经确认不要保存或修改环境。完成只读核验后，再逐项做 LAN/WAN、双频无线和 USB 功能验收。
+这段步骤是旧 baseline 时代的建议。不要为查看 U-Boot 环境而安排额外重启；先以当前运行系统的只读信息核对，未经确认不要保存或修改环境。
+
+## 已刷入 full-candidate 后的下一步
+
+full-candidate run [#49545480767](https://github.com/sdzbzyh/EA3500/actions/runs/49545480767) 构建及自动镜像/manifest/feed 检查成功，artifact 名为 `ea3500-openwrt-25.12-full-candidate-c889da7a18b74eee6a966f17df0211121cd5948f`。用户报告已刷入；尚无此版本的串口/网络功能实测日志，因此不要把旧 baseline 日志当成新版本结果。
+
+先只用一台 LAN 有线客户端连接，确认 `192.168.1.1` LuCI 是否可达、是否简体中文；登录后立即设置唯一强 root 密码，不要让管理界面从 WAN 可达，也不要启用 WPS。无线国家码按设备实际使用地区设置。**此阶段不要再刷写、切另一启动槽、重启、写 U-Boot 环境或改分区。**
+
+可从 LAN SSH 或串口运行以下只读检查；`apk update` 只刷新仓库索引，不会安装软件包。先核对 feeds 和 overlay 空间，再决定是否继续：
+
+```sh
+ubus call system board
+cat /etc/openwrt_release
+cat /proc/cmdline
+cat /proc/mtd
+df -h
+cat /etc/apk/repositories.d/distfeeds.list
+apk update
+ip link show
+bridge vlan show
+iw dev
+iw phy
+logread | grep -E 'mwl8k|RF_ANTENNA|NVMEM|mv88e|link|apk'
+```
+
+请回传以上结果的脱敏版本，以及 LAN/WAN 各端口的链路情况、LuCI/简体中文是否正常、`apk update` 的成功或错误信息、无线是否能创建 AP 并双向收发。分享前遮盖所有序列号、UUID、MAC、WPS PIN、公网 IP、Wi-Fi 密码和密钥。暂不安装额外包或设置 USB extroot，直到确认 feeds 签名更新成功且 `/overlay` 有足够余量。
