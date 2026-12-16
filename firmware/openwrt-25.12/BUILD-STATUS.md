@@ -62,7 +62,9 @@ OOM 日志（启动约 50 秒）进一步表明：`hostapd` 在处理 order-0 �
 
 这份日志**没有 `bond0`、`/proc/net/bonding` 或 DSA LAG 事件**，所以它不能验收 CPU bond。它对应的旧 integrated 变体只有 CPU6 DTS 与 bonding 包；新加入自动 bond 和 mv88e6xxx conduit callback 的 artifact 尚未构建完成。日志也没有 MWL8K 的 `EA3500 2.4 GHz profile: RX ... TX ... TX2 mode ...` 确认行；AP firmware 启动不等于特殊天线 profile 已生效。当前能确认的是 zram 启用、两次启动无 OOM 记录、两个 AP interface 桥接状态成立；客户端实际流量与 2.4 GHz profile 尚待验证。
 
-本版建议仅做轻量 AP 客户端连通性和并发网络稳定性测试；不要在该版本上手动配置 CPU bond，也不要尝试 eth0/eth1 故障切换。
+用户确认约 339 秒后的有序重启是主动执行。随后提供的运行内存快照为 MemTotal 53,724 KiB、MemFree 17,492 KiB、MemAvailable 11,736 KiB；zram swap 使用 2,116/26,620 KiB，`mm_stat` 显示有约 1.97 MB 原始数据进入压缩设备；dmesg grep 未命中 OOM 或 MWL8K profile/TX2 确认信息。故 zram 确实活跃且该采样期间无 OOM，尚不足以证明持续高负载稳定；Profile 是否工作仍不明。
+
+本版建议仅做轻量 AP 客户端连通性和并发网络稳定性测试；不要在该版本上手动配置 CPU bond，也不要尝试 eth0/eth1 故障切换。用户尚未报告两个频段客户端实际 DHCP/网关/外网流量是否成功。
 
 ## 之前的本地构建尝试
 
