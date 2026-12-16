@@ -1,0 +1,15 @@
+#!/bin/sh
+# Integrated-only experiment: put both EA3500 switch CPU links in an
+# offloaded balance-xor LAG. Requires the matching CPU-port DTS and DSA driver
+# patches; this file must never be copied into the baseline image.
+uci -q delete network.ea3500_cpu_bond
+uci set network.ea3500_cpu_bond='device'
+uci set network.ea3500_cpu_bond.name='bond0'
+uci set network.ea3500_cpu_bond.type='bonding'
+uci set network.ea3500_cpu_bond.mode='balance-xor'
+uci set network.ea3500_cpu_bond.xmit_hash_policy='layer2+3'
+uci set network.ea3500_cpu_bond.miimon='100'
+uci add_list network.ea3500_cpu_bond.ports='eth0'
+uci add_list network.ea3500_cpu_bond.ports='eth1'
+uci commit network
+exit 0

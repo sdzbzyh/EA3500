@@ -17,6 +17,8 @@ SEED = BASE / "ea3500.config.seed"
 PATCH = BASE / "experimental" / "ea3500-dual-cpu.patch"
 MWL8K_PATCH = BASE / "experimental" / "mwl8k-cap-derived-antennas.patch"
 MWL8K_EA3500_PATCH = BASE / "experimental" / "mwl8k-ea3500-2tx-profile.patch"
+CPU_LAG_PATCH = BASE / "experimental" / "mv88e6xxx-ea3500-cpu-lag-conduit.patch"
+CPU_BOND_DEFAULT = BASE / "experimental" / "files" / "etc" / "uci-defaults" / "95-ea3500-cpu-bond"
 MWL8K_WORKFLOW = ROOT / ".github" / "workflows" / "ea3500-mwl8k-experiment.yml"
 INTEGRATED_WORKFLOW = ROOT / ".github" / "workflows" / "ea3500-integrated-experiments.yml"
 FRAGMENT = BASE / "experimental" / "ea3500-dual-cpu.config.fragment"
@@ -51,6 +53,8 @@ def main() -> int:
                         help="optional clean OpenWrt 25.12 checkout; dry-run experimental DTS patch")
     parser.add_argument("--mwl8k-source", type=Path,
                         help="optional exact Linux v6.12 mwl8k.c; apply-check ordered antenna patches")
+    parser.add_argument("--mv88e6xxx-source", type=Path,
+                        help="optional exact Linux v6.12 mv88e6xxx chip.c; apply-check CPU LAG patch")
     args = parser.parse_args()
 
     cfg = parse_config(SEED)
@@ -162,11 +166,47 @@ def main() -> int:
                    "205-mwl8k-ea3500-2tx-profile.patch",
                    "CONFIG_PACKAGE_kmod-bonding", "CONFIG_PACKAGE_zram-swap",
                    "CONFIG_PACKAGE_luci", "INTEGRATED-EXPERIMENT-CONTENTS.txt",
+                   "206-mv88e6xxx-ea3500-cpu-lag-conduit.patch",
+                   "95-ea3500-cpu-bond", "balance-xor", "eth0+eth1",
                    "20 * 1024 * 1024"]:
         require(marker in integrated_workflow,
                 f"integrated experiment workflow missing {marker!r}")
     require("cp \"$GITHUB_WORKSPACE/firmware/openwrt-25.12/experimental/ap8x.ko\"" not in integrated_workflow,
             "legacy OEM ap8x.ko must not be injected into the Linux 6.12 image")
+    require(CPU_BOND_DEFAULT.is_file() and CPU_BOND_DEFAULT.stat().st_mode & 0o111,
+            "integrated CPU-bond first-boot configuration is missing or not executable")
+    bond_default = CPU_BOND_DEFAULT.read_text(encoding="utf-8")
+    for marker in ["network.ea3500_cpu_bond.type='bonding'",
+                   "network.ea3500_cpu_bond.mode='balance-xor'",
+                   "network.ea3500_cpu_bond.xmit_hash_policy='layer2+3'",
+                   "network.ea3500_cpu_bond.ports='eth0'",
+                   "network.ea3500_cpu_bond.ports='eth1'"]:
+        require(marker in bond_default, f"CPU bond defaults missing {marker!r}")
+    require(not (BASE / "files" / "etc" / "uci-defaults" / CPU_BOND_DEFAULT.name).exists(),
+            "experimental CPU bond must not leak into baseline images")
+    cpu_lag_patch = CPU_LAG_PATCH.read_text(encoding="utf-8")
+    for marker in ["mv88e6xxx_port_change_conduit", "dsa_is_user_port",
+                   "mv88e6xxx_has_lag", "port_change_conduit"]:
+        require(marker in cpu_lag_patch, f"mv88e6xxx CPU-LAG patch missing {marker!r}")
+    if args.mv88e6xxx_source:
+        require(args.mv88e6xxx_source.is_file()
+                and args.mv88e6xxx_source.name == "chip.c",
+                "--mv88e6xxx-source must name an exact chip.c file")
+        with tempfile.TemporaryDirectory(prefix="ea3500-mv88e6xxx-patch-") as tmp:
+            tree = Path(tmp)
+            target = tree / "drivers" / "net" / "dsa" / "mv88e6xxx" / "chip.c"
+            target.parent.mkdir(parents=True)
+            shutil.copy2(args.mv88e6xxx_source, target)
+            result = subprocess.run(
+                ["patch", "--dry-run", "--batch", "-p1", "-d", str(tree)],
+                input=cpu_lag_patch, text=True, capture_output=True, check=False,
+            )
+            if result.returncode:
+                raise AssertionError("CPU LAG patch dry-run failed:\\n" +
+                                     result.stdout + result.stderr)
+        print("PASS: mv88e6xxx CPU-LAG patch applies to supplied kernel source")
+    else:
+        print("SKIP: mv88e6xxx patch dry-run (pass --mv88e6xxx-source PATH to run it)")
     if args.mwl8k_source:
         require(args.mwl8k_source.is_file() and args.mwl8k_source.name == "mwl8k.c",
                 "--mwl8k-source must name an exact mwl8k.c file")

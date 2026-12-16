@@ -54,7 +54,7 @@ OOM 日志（启动约 50 秒）进一步表明：`hostapd` 在处理 order-0 �
 | MWL8K experiment | [#49750742181](https://github.com/sdzbzyh/EA3500/actions/runs/49750742181) · `ea3500-mwl8k-2tx-profile-experiment-56d92775cf84dd988a6282c6633633ad71101614`（ID `16980581116`） | 在完整功能/zram 上加入 MWL8K capability 和 EA3500 2.4 GHz 2TX profile patch；不含 CPU6 | 25,055,864 bytes |
 | Integrated experiment | [#49750742254](https://github.com/sdzbzyh/EA3500/actions/runs/49750742254) · `ea3500-integrated-full-cpu6-mwl8k-experiment-56d92775cf84dd988a6282c6633633ad71101614`（ID `16981650184`） | 同时加入 MWL8K 天线实验、CPU port 6 DTS patch 和 `kmod-bonding`；不自动创建 bond 或切换流量 | 25,283,280 bytes |
 
-若下一步要单独验证 OOM 缓解，应优先用 **Full-feature baseline**，以避免把射频与 CPU port 实验一起引入；不要拿 integrated 镜像做第一轮 zram 验证。以上大小是打包后的 Actions artifact，不是 factory image 大小。
+以上大小是打包后的 Actions artifact，不是 factory image 大小。注意：这些已成功的旧 integrated artifact 只有 CPU port 6 和 `kmod-bonding`，没有建立 bond，不能用于 CPU-LAG 实测。为交付用户要求的实际功能，当前工作树已增加 opt-in mv88e6xxx DSA conduit callback 与首启自动 `balance-xor bond0`（eth0+eth1）；本地 patch apply-check 通过，等待下一次 integrated workflow 编译/镜像验证。新构建未完成前，不把旧 integrated artifact 当作可用 CPU bond 候选。
 
 ## 之前的本地构建尝试
 

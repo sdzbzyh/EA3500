@@ -14,8 +14,9 @@
 ## 包含的文件
 
 - `ea3500-dual-cpu.patch`：只在实验 DTS 中把 switch port 6 / Kirkwood `eth1` 暴露为第二 CPU 链路。
-- `ea3500-dual-cpu.config.fragment`：可选地加入 Linux bonding 模块；不要并入默认 `ea3500.config.seed`。
-- `INTEGRATED-EXPERIMENTS-zh.md` 与 `.github/workflows/ea3500-integrated-experiments.yml`：将完整功能种子、MWL8K 两补丁、CPU port 6 DTS 实验及 bonding 模块合并为一个 opt-in artifact。集成构建 [#49731308206](https://github.com/sdzbzyh/EA3500/actions/runs/49731308206) 已成功构建、检查并上传；不会自动配置 bond 或迁移 LAN/WAN conduit。
+- `ea3500-dual-cpu.config.fragment`：只在 opt-in 集成镜像中加入 Linux bonding 模块；不要并入默认 `ea3500.config.seed`。
+- `mv88e6xxx-ea3500-cpu-lag-conduit.patch` 与 `files/etc/uci-defaults/95-ea3500-cpu-bond`：仅集成镜像增加受限 DSA conduit callback，并首启自动配置 `balance-xor` 的 `bond0`（eth0+eth1）。此前成功的 #49750742254 仍是旧版“无自动 bond”artifact，不符合 CPU-LAG 实测要求；新版需经 Actions 编译与设备验证后才能验收。
+- `INTEGRATED-EXPERIMENTS-zh.md` 与 `.github/workflows/ea3500-integrated-experiments.yml`：将完整功能/zram、MWL8K 两补丁、CPU port 6、DSA CPU-LAG conduit patch 和自动 bond 配置合并为单一 opt-in artifact。
 - `mwl8k-cap-derived-antennas.patch`：针对 full-candidate 观察到的 MWL8K 天线诊断问题，改为公开并使用 firmware `GET_HW_SPEC` 报告的 RX/TX 能力位图，替代无差别硬编码 RX `0x3` / TX `0x7`，并输出实际采用的 mask。
 - `mwl8k-ea3500-2tx-profile.patch`：将原厂明确的 EA3500 PCI IDs `11ab:2a41/2a42` 与 firmware band capability 组合识别；仅当 AP firmware 运行、radio 明确为 2.4 GHz 且 firmware 同时报出 RX mask `0x7`、TX mask `0x5` 时，启用原厂 3RX/2TX profile：RX `0x7`、主 TX `0x5`、TX2 action 3/mode `0x0505`，HT stream advertisement 为 3RX/2TX；信道切换后重发 TX2 mode。RX `0x7` 来自原厂 `rxantenna 3` 的 mode 映射，不是原样复制参数数字。目标链不全时回退到 firmware capability 并记录 warning；5 GHz 不改。
 
@@ -37,7 +38,7 @@ MWL8K 源码审计发现主线 Linux 6.12 没有给 `wiphy->available_antennas_r
 4. 做单链路拔插、重启、LAN/WAN 隔离、NAT/bridge 多流吞吐、丢包/CPU 占用和持续运行测试。单流上限按单链路评估。
 5. 只有实机证明较官方单 CPU 方案有收益且无隔离/稳定性回归，才把这一变体升级为独立、明确标注的设备 profile；否则保持官方默认 DTS。
 
-DTS 单独加入两个 CPU port 并不会自动把 LAN/WAN 分别绑定到不同 conduit。当前 mv88e6171 DSA ops 没有显式 per-user-port `port_change_conduit` 回调；因此不能只改 DTS 就宣称恢复了原厂 LAN/WAN 双路径。实验阶段应重点确认 conduit/LAG 是否可配置，以及 88E6171 CPU 端口组合是否可硬件 offload。
+DTS 单独加入两个 CPU port 不会自动使用双链路。标准 Linux 6.12 mv88e6xxx 缺少 DSA `port_change_conduit` callback，因此新版 opt-in patch 通过受限回调允许同一交换芯片 CPU ports 的 LAG conduit；首次启动自动创建 eth0+eth1 的 balance-xor bond。当前仅完成源代码 patch apply-check，下一步必须由新集成 build 和 EA3500 串口实机验证 bond0 active、双成员计数增长、LAN/WAN 隔离及单链路故障恢复。
 
 ## 上游历史/内核依据
 

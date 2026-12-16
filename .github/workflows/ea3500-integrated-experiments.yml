@@ -13,6 +13,8 @@ on:
       - firmware/openwrt-25.12/experimental/ea3500-dual-cpu.config.fragment
       - firmware/openwrt-25.12/experimental/mwl8k-cap-derived-antennas.patch
       - firmware/openwrt-25.12/experimental/mwl8k-ea3500-2tx-profile.patch
+      - firmware/openwrt-25.12/experimental/mv88e6xxx-ea3500-cpu-lag-conduit.patch
+      - firmware/openwrt-25.12/experimental/files/**
   workflow_dispatch:
 
 permissions:
@@ -42,6 +44,8 @@ jobs:
             firmware/openwrt-25.12/experimental/ea3500-dual-cpu.config.fragment
             firmware/openwrt-25.12/experimental/mwl8k-cap-derived-antennas.patch
             firmware/openwrt-25.12/experimental/mwl8k-ea3500-2tx-profile.patch
+            firmware/openwrt-25.12/experimental/mv88e6xxx-ea3500-cpu-lag-conduit.patch
+            firmware/openwrt-25.12/experimental/files/**
           sparse-checkout-cone-mode: false
 
       - name: Install OpenWrt host dependencies
@@ -76,7 +80,7 @@ jobs:
           ./scripts/feeds install -a
           cp "$GITHUB_WORKSPACE/firmware/openwrt-25.12/feeds.lock" "$GITHUB_WORKSPACE/feed-revisions.txt"
 
-      - name: Apply combined EA3500 device-tree experiment
+      - name: Apply EA3500 DTS, MWL8K, and CPU-LAG driver experiments
         working-directory: openwrt
         run: |
           patch --dry-run --batch --fuzz=0 -p1 \
@@ -88,16 +92,25 @@ jobs:
             target/linux/kirkwood/patches-6.12/204-mwl8k-cap-derived-antennas.patch
           cp "$GITHUB_WORKSPACE/firmware/openwrt-25.12/experimental/mwl8k-ea3500-2tx-profile.patch" \
             target/linux/kirkwood/patches-6.12/205-mwl8k-ea3500-2tx-profile.patch
+          cp "$GITHUB_WORKSPACE/firmware/openwrt-25.12/experimental/mv88e6xxx-ea3500-cpu-lag-conduit.patch" \
+            target/linux/kirkwood/patches-6.12/206-mv88e6xxx-ea3500-cpu-lag-conduit.patch
           grep -q 'available_antennas_rx' target/linux/kirkwood/patches-6.12/204-mwl8k-cap-derived-antennas.patch
           grep -q 'MWL8K_EA3500_2GHZ_TX_MASK' target/linux/kirkwood/patches-6.12/205-mwl8k-ea3500-2tx-profile.patch
+          grep -q 'port_change_conduit' target/linux/kirkwood/patches-6.12/206-mv88e6xxx-ea3500-cpu-lag-conduit.patch
 
       - name: Add first-boot defaults and configure integrated profile
         working-directory: openwrt
         run: |
-          mkdir -p files
+          mkdir -p files/etc/uci-defaults
           cp -a "$GITHUB_WORKSPACE/firmware/openwrt-25.12/files/." files/
+          install -m 0755 \
+            "$GITHUB_WORKSPACE/firmware/openwrt-25.12/experimental/files/etc/uci-defaults/95-ea3500-cpu-bond" \
+            files/etc/uci-defaults/95-ea3500-cpu-bond
           cp "$GITHUB_WORKSPACE/firmware/openwrt-25.12/ea3500.config.seed" .config
           cat "$GITHUB_WORKSPACE/firmware/openwrt-25.12/experimental/ea3500-dual-cpu.config.fragment" >> .config
+          grep -q "network.ea3500_cpu_bond.type='bonding'" files/etc/uci-defaults/95-ea3500-cpu-bond
+          grep -q "network.ea3500_cpu_bond.ports='eth0'" files/etc/uci-defaults/95-ea3500-cpu-bond
+          grep -q "network.ea3500_cpu_bond.ports='eth1'" files/etc/uci-defaults/95-ea3500-cpu-bond
           make defconfig
           for symbol in \
             CONFIG_TARGET_kirkwood_generic_DEVICE_linksys_ea3500 \
@@ -119,9 +132,10 @@ jobs:
           - MWL8K capability-derived antenna handling
           - EA3500 2.4 GHz 3RX/2TX profile and TX2 action 3 / mode 0x0505, capability guarded
           - Experimental DTS exposure of switch CPU port 6 / eth1
-          - kmod-bonding available for manual lab tests; no bond or LAN/WAN migration is configured by default
+          - First boot automatically creates bond0 (balance-xor, layer2+3 hash, miimon 100) over eth0+eth1
+          - Opt-in mv88e6xxx DSA conduit callback enables the CPU-port LAG path; hardware traffic/failover still requires EA3500 validation
           - OEM ap8x.ko and OEM calibrated power tables are NOT included; only statically corroborated antenna behavior is ported into upstream MWL8K
-          - No claim of dual-conduit functionality, RF performance, or runtime compatibility until device validation
+          - This artifact is the integrated test candidate, not production-validated firmware
           EXPERIMENTAL: do not flash without a verified recovery path and explicit validation.
           EOF
 

@@ -1,0 +1,73 @@
+From: EA3500 firmware investigation
+Subject: [EXPERIMENTAL] mv88e6xxx: permit CPU-port bonding as DSA conduit on LAG-capable switches
+
+The DSA core switches user ports to a bond conduit after both physical CPU
+ports join a LAG. mv88e6xxx already programs hardware LAG membership and hash
+masks through port_lag_join, but does not provide port_change_conduit, so the
+DSA core rejects this topology with -EOPNOTSUPP before the LAG can be used.
+
+For a user port on the same switch, the hardware trunk group created by the
+existing LAG callbacks selects the CPU-link member. The DSA stack only needs
+to update its user-port-to-conduit association. Restrict this no-op callback
+to same-switch CPU conduits and hardware-LAG-capable switches; never claim
+support for an arbitrary conduit or for a non-LAG-capable chip.
+
+This is opt-in and still requires EA3500 hardware validation of boot, LAN/WAN
+separation, bidirectional traffic, member counters and single-link failover.
+
+--- a/drivers/net/dsa/mv88e6xxx/chip.c
++++ b/drivers/net/dsa/mv88e6xxx/chip.c
+@@ -7036,6 +7036,45 @@
+ 	return err;
+ }
+ 
++static int mv88e6xxx_port_change_conduit(struct dsa_switch *ds, int port,
++					 struct net_device *conduit,
++					 struct netlink_ext_ack *extack)
++{
++	struct mv88e6xxx_chip *chip = ds->priv;
++	struct dsa_port *cpu_dp;
++
++	if (!dsa_is_user_port(ds, port)) {
++		NL_SET_ERR_MSG_MOD(extack,
++				   "Only user-port conduit changes are supported");
++		return -EOPNOTSUPP;
++	}
++
++	if (!netdev_uses_dsa(conduit)) {
++		NL_SET_ERR_MSG_MOD(extack,
++				   "Conduit is not a DSA CPU interface");
++		return -EOPNOTSUPP;
++	}
++
++	cpu_dp = conduit->dsa_ptr;
++	if (!cpu_dp || cpu_dp->ds != ds || !dsa_port_is_cpu(cpu_dp)) {
++		NL_SET_ERR_MSG_MOD(extack,
++				   "Conduit must be a CPU port on this switch");
++		return -EOPNOTSUPP;
++	}
++
++	if (netif_is_lag_master(conduit) && !mv88e6xxx_has_lag(chip)) {
++		NL_SET_ERR_MSG_MOD(extack,
++				   "Chip does not support CPU-port LAG offload");
++		return -EOPNOTSUPP;
++	}
++
++	/* The CPU-port LAG is programmed by port_lag_join/leave. Its hardware
++	 * trunk masks select the physical CPU link; only DSA's software
++	 * association between this user port and the logical conduit changes.
++	 */
++	return 0;
++}
++
+ static int mv88e6xxx_port_lag_join(struct dsa_switch *ds, int port,
+ 				   struct dsa_lag lag,
+ 				   struct netdev_lag_upper_info *info,
+@@ -7195,6 +7234,7 @@
+ 	.devlink_param_get	= mv88e6xxx_devlink_param_get,
+ 	.devlink_param_set	= mv88e6xxx_devlink_param_set,
+ 	.devlink_info_get	= mv88e6xxx_devlink_info_get,
++	.port_change_conduit	= mv88e6xxx_port_change_conduit,
+ 	.port_lag_change	= mv88e6xxx_port_lag_change,
+ 	.port_lag_join		= mv88e6xxx_port_lag_join,
+ 	.port_lag_leave		= mv88e6xxx_port_lag_leave,

@@ -8,23 +8,26 @@
 
 - OpenWrt 25.12 固定源码与 feeds、EA3500 官方设备 profile、LuCI、简体中文、APK/mBed TLS、APK 管理器与 HTTPS feeds、USB storage/ext4/block-mount、`ip-bridge`。
 - MWL8K capability-derived antenna patch 与 EA3500 2.4 GHz profile patch：在 AP firmware、设备/band 以及能力位图 guard 匹配时，采用 RX `0x7`、主 TX `0x5` 和 TX2 action 3 / mode `0x0505`；仅在设备报告所需链能力时启用。
-- EA3500 DTS 暴露 switch CPU port 6 / `eth1`，并构建 `kmod-bonding`，供手动实验。
+- EA3500 DTS 暴露 switch CPU port 6 / `eth1`，并构建 `kmod-bonding`；集成实验首启配置自动建立 `balance-xor` `bond0`，把 `eth0`/`eth1` 作为成员。
+- opt-in Linux v6.12 `mv88e6xxx` patch 为同一交换芯片的用户口到 CPU-LAG conduit 提供受限 DSA callback；硬件 trunk 仍由现有 mv88e6xxx LAG callbacks 配置。
 - 为回应 EA3500 64 MiB RAM 上 APK 并发及双 radio 启动时的 OOM 日志，default seed 增加 `zram-swap` 并首启激活压缩 swap。
 - Actions 对 factory image 执行 20 MiB slot ceiling 检查，检查包含的关键包、生成镜像 SHA-256 并上传 artifact。
 
 ## 构建结果
 
-Run [#49731308206](https://github.com/sdzbzyh/EA3500/actions/runs/49731308206) 已完成且所有 job/step 成功。workflow 检查 factory image 不超过 20 MiB，并确认 manifest 含 LuCI package manager、简体中文、APK、`ip-bridge`、MWL8K firmware 与 `kmod-bonding`。Artifact 名称为 `ea3500-integrated-full-cpu6-mwl8k-experiment-4ebee2ef3a371dc8e891e4247ef68637ae030ef0`，大小 25,216,609 bytes，Actions archive digest 为 `sha256:ba4145d77ac067f92d31bfc6b607f4137fe1e8cfd399f458ad20b96fbe6f0e68`，截至 2026-12-30 可下载。Sandbox 本地下载在 Azure blob 请求时失败（EOF），所以没有本地镜像文件；请从上述 Actions run 页面下载 artifact。构建通过不等于硬件已实测。
+较早的 run [#49731308206](https://github.com/sdzbzyh/EA3500/actions/runs/49731308206) 与含 zram 的 run [#49750742254](https://github.com/sdzbzyh/EA3500/actions/runs/49750742254) 均成功，但它们**只包含 CPU port 6 DTS 与 `kmod-bonding`，没有自动建 bond，也没有 mv88e6xxx conduit callback**，因此不是用户要求的可验证 CPU-LAG 镜像。其最近 artifact 名称为 `ea3500-integrated-full-cpu6-mwl8k-experiment-56d92775cf84dd988a6282c6633633ad71101614`，25,283,280 bytes，仅作历史构建记录；不要把它当作 dual-CPU 功能验收产物。
+
+当前新增的 `mv88e6xxx` conduit patch 与首启自动 bond 配置已通过本地静态检查和对精确 Linux v6.12.121 `chip.c` 的 patch dry-run；这仍未编译，也未在 EA3500 实机验证。下一次 integrated Actions run 必须通过 kernel patch/build、factory 20 MiB 限额和包清单检查后，才会成为新的可测候选。任何构建成功仍不等于硬件已实测。
 
 ## 有意不做的事及 OEM 闭源驱动边界
 
 - **不把原厂 `ap8x.ko` 或 `mod_bdutil.ko` 放进镜像**。它们是为 Linux 2.6.35.8 / ARMv5 构建的专有模块，不能作为 Linux 6.12 模块直接加载；本仓库也不保存 OEM 二进制。
 - MWL8K 实验仅移植目前已有静态证据支持的 OEM 无线策略：2.4 GHz 的 3RX/2TX 天线选择及 TX2 `0x0505` action。它不等同原厂私有驱动的全部行为；其他私有功率、校准、扫描/速率、GPIO 等行为不声称已复刻。
 - 不复制 OEM FCC/CE 功率表到 OpenWrt，也不固定国家码/发射功率。功率校准和法规域仍由 OpenWrt/EEPROM/firmware 当前路径负责，必须按实际地区实测。
-- 双 CPU DTS patch 只暴露第二个 CPU link；bonding 模块只被纳入镜像。构建不会创建 bond、不会重配 LAN/WAN，不证明 DSA conduit、LAG offload、端口隔离或故障切换有效。
-- 对固定 OpenWrt DTS 与 Linux stable `v6.12.121` 的只读源码核对进一步显示：CPU port 6 patch 对 OpenWrt 锁定提交的 DTS 文件可在 `patch --dry-run --fuzz=0` 下应用；Linux DSA 核心提供 `port_change_conduit`，但 `mv88e6xxx_switch_ops` 没有注册该回调，`mv88e6171_ops` 仅配置 CPU/egress port 基础操作。88E6171 `global2_addr=0x1c` 使 common driver 的 LAG 能力门控为真，并注册 LAG callbacks；这说明可继续做 LAG 实验，不代表端到端 CPU-port bond 或 LAN/WAN 分流已经可用。可复查源码：[锁定版 EA3500 DTS](https://github.com/openwrt/openwrt/blob/efb7da7b6ce701bfc4230a4bf576e9fa060925cc/target/linux/kirkwood/files/arch/arm/boot/dts/marvell/kirkwood-ea3500.dts)、[Linux v6.12.121 mv88e6xxx/chip.c](https://github.com/gregkh/linux/blob/v6.12.121/drivers/net/dsa/mv88e6xxx/chip.c)、[Linux v6.12 DSA conduit/LAG 文档](https://github.com/gregkh/linux/blob/v6.12.121/Documentation/networking/dsa/dsa.rst)。
+- 双 CPU 功能已从“仅带模块”推进为 opt-in 自动建 `balance-xor` CPU-port bond，并为 DSA conduit 变更增加受限 mv88e6xxx callback。它仍不证明 88E6171 CPU LAG 的真实转发、LAN/WAN 隔离、分流或单链路故障切换有效；这必须用新镜像在 EA3500 上实际验收。
+- 固定 Linux v6.12.121 的 `mv88e6xxx` 原本未注册 `port_change_conduit`，而 DSA 核心在将 user port 迁移到 bond conduit 时会拒绝缺少此 callback 的驱动。88E6171 `global2_addr=0x1c` 使 common driver 的 LAG 能力门控为真并注册硬件 trunk callbacks。新的 opt-in patch 将 callback 限定于同一 DSA switch 的 CPU conduit 和 LAG-capable 芯片；本地仅完成精确 `chip.c` apply-check，必须通过完整内核编译和实机测试后才可宣称有效。可复查源码：[锁定版 EA3500 DTS](https://github.com/openwrt/openwrt/blob/efb7da7b6ce701bfc4230a4bf576e9fa060925cc/target/linux/kirkwood/files/arch/arm/boot/dts/marvell/kirkwood-ea3500.dts)、[Linux v6.12.121 mv88e6xxx/chip.c](https://github.com/gregkh/linux/blob/v6.12.121/drivers/net/dsa/mv88e6xxx/chip.c)、[Linux v6.12 DSA conduit/LAG 文档](https://github.com/gregkh/linux/blob/v6.12.121/Documentation/networking/dsa/dsa.rst)。
 - 成功构建/DTB 生成只证明源码能构建；不能证明设备能启动、radio 接受 action 3、port 6 建链、性能变好或长期稳定。
 
 ## 验收顺序
 
-先审阅 artifact 内的 `INTEGRATED-EXPERIMENT-CONTENTS.txt`、镜像 SHA-256 和 manifest；保存当前启动槽/网络配置并具备串口/TFTP 救援与可验证回退方案。没有这些条件，不要刷写该实验镜像。若满足实验条件，应先只验证启动、LuCI/APK feed、LAN/WAN 和 AP 基线，再独立检查 `eth1`/CPU port 6、MWL8K 的 kernel 日志和客户端流量；最后才尝试配置 bonding/conduit。不要同时改变多项设置。吞吐/隔离/稳定性必须与当前已运行镜像做可重复对照。
+先审阅新 artifact 内的 `INTEGRATED-EXPERIMENT-CONTENTS.txt`、factory image SHA-256 和 manifest；保存当前启动槽/网络配置并确认串口/TFTP 救援与回退路径。该镜像会在首次启动自动建立 bond0，可能影响当前管理路径；无串口救援时不要刷写。刷入后依序检查 `/proc/net/bonding/bond0` 显示 balance-xor 且 eth0/eth1 均 MII up、`dmesg` 无 DSA/LAG 错误、各 LAN/WAN 实际连通与 VLAN 隔离；执行多个并发流并比较 eth0/eth1 counters 是否都增长；最后在串口维持可用的情况下单独下线一个 bond member，确认网络切换后恢复。无线则分别检查 2.4/5 GHz 客户端连接、速率/流量与 MWL8K 天线初始化日志。此为高风险实验，每一步失败即停止并回滚；构建通过不等于设备验收通过。
