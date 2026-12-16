@@ -28,7 +28,7 @@
 
 旧 GUI baseline run [#49543430969](https://github.com/sdzbzyh/EA3500/actions/runs/49543430969) 最终在 firmware build 步骤失败；该版本即使构建成功也仅包含 LuCI 与 `ip-bridge`，不是当前完整候选。请勿使用该 run 的任何残留输出替代 full-candidate artifact。
 
-完整候选选择 LuCI package manager、APK/mBed TLS、简体中文翻译和首次启动 UCI 默认语言、五个固定 commits 的 OpenWrt feeds、USB mass-storage/ext4/block-mount、DSA bridge 工具；不应用双 CPU 实验 patch。闭源组件评估记录在 [`closed-source-components-zh.md`](../../docs/closed-source-components-zh.md)：原厂驱动 ABI 不匹配且无可验证再分发许可，因此未盲目移植；使用上游 MWL8K 路线。
+完整候选选择 LuCI package manager、APK/mBed TLS、简体中文翻译和首次启动 UCI 默认语言、五个固定 commits 的 OpenWrt feeds、USB mass-storage/ext4/block-mount、DSA bridge 工具；不应用双 CPU 实验 patch。原厂组件评估记录在 [`closed-source-components-zh.md`](../../docs/closed-source-components-zh.md)：上游 MWL8K 当前作为基线；用户确认最终仓库私有且构建仅用于这一台设备，后续会继续检查原厂驱动、固件、校准表的兼容性与实际收益，不因闭源/隐私顾虑预先排除。
 
 构建验证只证明 image/manifest/仓库配置通过，不等于实机已经验证在线 feed 签名更新、安装/卸载、无线、USB extroot 或稳定性。设备只有 64 MiB NAND、双槽各 20 MiB（4 MiB kernel + 16 MiB UBI/rootfs）和 64 MiB RAM；overlay 余量有限。用户已经刷入，因此接下来的工作是先收集只读信息、验证 LAN/LuCI/APK feed，再逐步做无线、各端口与 USB 测试；暂不再次刷写、重启到另一槽或改 U-Boot/分区。
 

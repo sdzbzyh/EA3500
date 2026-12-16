@@ -6,7 +6,7 @@
 
 - 上游 Kirkwood target：Linux **6.12**。
 - 官方 EA3500 profile：`linksys_ea3500`，板型兼容名 `linksys,audi`。
-- profile 明确包含 `kmod-mwl8k`、`wpad-basic-mbedtls`、GPIO 按键、DSA 交换机驱动；`kmod-mwl8k` 自动依赖 `mwl8k-firmware`。固件包使用上游 linux-firmware 中标注 Marvell license 的固件文件，发布/再分发时应遵守相应许可；不要从原厂系统私自拷贝专有 `ap8x.ko`。
+- profile 明确包含 `kmod-mwl8k`、`wpad-basic-mbedtls`、GPIO 按键、DSA 交换机驱动；`kmod-mwl8k` 自动依赖 `mwl8k-firmware`。当前使用上游 linux-firmware 作为基线；原厂 `ap8x.ko`、MWL8366 firmware、校准/功率表不因闭源或来源于单设备而预先排除，会先核对 API/ABI 与实际固件行为，再决定移植、私有单设备变体或保留上游实现。
 - 设备启动日志中的 PCI IDs `11ab:2a41`、`11ab:2a42` 均在 Linux `mwl8k` 驱动表中映射到 MWL8366。也就是说，之前测试镜像看不到 Wi-Fi 驱动，并不能说明 EA3500 无法运行 OpenWrt Wi-Fi；更合理的方向是使用官方为 EA3500 准备、带上对应驱动和固件的 profile。
 - 官方 DTS 匹配 64 MiB RAM、88F6282、双 PCIe、88E6171 DSA、LAN/WAN 端口、按钮/LED 和 NAND。
 
