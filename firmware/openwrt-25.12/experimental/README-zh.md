@@ -1,4 +1,4 @@
-# EA3500 双 CPU 交换机链路实验（不要用于量产镜像）
+# EA3500 设备专项实验（双 CPU 链路与 MWL8K 天线策略）
 
 这是从原厂解构与上游历史中得到的一个针对性增强实验，不属于默认构建。
 
@@ -16,14 +16,15 @@
 - `ea3500-dual-cpu.patch`：只在实验 DTS 中把 switch port 6 / Kirkwood `eth1` 暴露为第二 CPU 链路。
 - `ea3500-dual-cpu.config.fragment`：可选地加入 Linux bonding 模块；不要并入默认 `ea3500.config.seed`。
 - `mwl8k-cap-derived-antennas.patch`：针对 full-candidate 观察到的 MWL8K 天线诊断问题，改为公开并使用 firmware `GET_HW_SPEC` 报告的 RX/TX 能力位图，替代无差别硬编码 RX `0x3` / TX `0x7`，并输出实际采用的 mask。
+- `mwl8k-ea3500-2tx-profile.patch`：将原厂明确的 EA3500 PCI IDs `11ab:2a41/2a42` 与 firmware band capability 组合识别；仅对 2.4 GHz radio，且 firmware 明确具备所需链路时，按原厂选择 TX `0x5` / RX `0x3`，并把该 band 的 HT stream advertisement 限制为两条链。设备不支持所需链时回退到 firmware 上报值并记录 warning；5 GHz 不改。这个实验把“物理可用能力”与“原厂选择使用的链”分开处理。
 
 DTS 双 CPU 补丁已针对固定 OpenWrt 25.12 EA3500 DTS 做 `patch --dry-run`，但**没有编译 DTB，也没有设备实测**。
 
 MWL8K 源码审计发现主线 Linux 6.12 没有给 `wiphy->available_antennas_rx/tx` 赋值，所以 `iw phy` 的 `Available Antennas: 0` 不能当作硬件测量；主线以固定 RX `0x3`、TX `0x7` 发 RF_ANTENNA 命令，失败后继续启动。EA3500 实测的两个 AP firmware/interface 后来均启动，故启动阶段 STA firmware 的 `0x2` 返回码尚不能证明 AP 射频不可用。能力位图补丁已针对精确 Linux v6.12 `mwl8k.c` 执行 `patch --dry-run`。
 
-进一步从两份原厂 JFFS2 rootfs 的启动脚本确认，EA3500/EU 的 2.4 GHz 实际策略是 `txantenna 5`、`rxantenna 3` 并关闭 `3x3rate`（原厂注释：2TX/2x3 mode），与主线固定 TX `0x7` 不同。当前能力位图补丁是“按固件报告可用能力”，并非原厂 2.4 GHz `0x5` 策略的等价实现；这两者应分别验证，不能把新补丁描述为复刻原厂优化。后续需确认 mac80211/MWL8K 如何按 band 配置、固件能力与天线链映射，然后建立独立实验，再比较吞吐/稳定性。
+进一步从两份原厂 JFFS2 rootfs 的启动脚本确认，EA3500/EU 的 2.4 GHz 实际策略是 `txantenna 5`、`rxantenna 3` 并关闭 `3x3rate`（原厂注释：2TX/2x3 mode），与主线固定 TX `0x7` 不同。新增的 `mwl8k-ea3500-2tx-profile.patch` 在 capability patch 之后应用：仅对 Marvell PCI IDs `0x2a41/0x2a42` 且 firmware 报告为 2.4 GHz-only 的 radio，检查 RX/TX capability 中确有目标链后，才将 RF_ANTENNA 命令和 2.4 GHz HT stream advertisement 限制为 RX `0x3` / TX `0x5`；否则保留原报告值并记录 warning。5 GHz capability/速率保持原样。两份补丁已在精确 Linux v6.12 `mwl8k.c` 上顺序应用测试通过；完整内核/镜像构建与设备 A/B 尚未完成，因此该设置仍是待验证适配，不宣称提升性能。
 
-原厂用户 VAP 会设置 `ampdutx=1`、`amsdu=1`，但 WMM 与 QoS 都可配置，两个 rootfs 的静态默认 `qos_enable=0`。这不足以证明原厂有主线未具备的聚合或加速能力；HTB/SFQ QoS 属于流量整形，会引入 CPU/吞吐取舍，不应默认移植为性能优化。当前独立 opt-in 构建 [#49692712696](https://github.com/sdzbzyh/EA3500/actions/runs/49692712696) 正在验证能力位图补丁应用与完整编译；常规完整候选构建 [#49692712679](https://github.com/sdzbzyh/EA3500/actions/runs/49692712679) 并行进行，两者结果尚未完成。该补丁不进入默认固件，仍未设备实测，不能宣称提升性能或可靠性；现网 EA3500 不要刷此实验镜像。
+原厂用户 VAP 会设置 `ampdutx=1`、`amsdu=1`，但 WMM 与 QoS 都可配置，两个 rootfs 的静态默认 `qos_enable=0`。这不足以证明原厂有主线未具备的聚合或加速能力；HTB/SFQ QoS 属于流量整形，会引入 CPU/吞吐取舍，不应默认移植为性能优化。前一轮 opt-in 构建 [#49692712696](https://github.com/sdzbzyh/EA3500/actions/runs/49692712696) 与完整候选 [#49692712679](https://github.com/sdzbzyh/EA3500/actions/runs/49692712679) 已越过 package source 下载并进入镜像编译；前一轮实验只含 capability-mask patch，不含新增 2.4 GHz profile。新增补丁推送后会触发一轮同时按序应用两补丁的实验构建。该变体不进入默认固件，未设备实测，不能宣称提升性能或可靠性。
 
 ## 受控实验步骤
 

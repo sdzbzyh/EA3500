@@ -1,4 +1,4 @@
-name: EA3500 MWL8K capability-mask experiment
+name: EA3500 MWL8K capability and 2.4 GHz antenna-profile experiment
 
 on:
   push:
@@ -7,6 +7,7 @@ on:
     paths:
       - .github/workflows/ea3500-mwl8k-experiment.yml
       - firmware/openwrt-25.12/experimental/mwl8k-cap-derived-antennas.patch
+      - firmware/openwrt-25.12/experimental/mwl8k-ea3500-2tx-profile.patch
   workflow_dispatch:
 
 permissions:
@@ -18,7 +19,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build opt-in MWL8K antenna-capability experiment
+    name: Build opt-in MWL8K and EA3500 2.4 GHz profile experiment
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
@@ -33,6 +34,7 @@ jobs:
             firmware/openwrt-25.12/feeds.lock
             firmware/openwrt-25.12/files
             firmware/openwrt-25.12/experimental/mwl8k-cap-derived-antennas.patch
+            firmware/openwrt-25.12/experimental/mwl8k-ea3500-2tx-profile.patch
           sparse-checkout-cone-mode: false
 
       - name: Install OpenWrt host dependencies
@@ -77,6 +79,10 @@ jobs:
             target/linux/kirkwood/patches-6.12/204-mwl8k-cap-derived-antennas.patch
           grep -q 'available_antennas_rx' \
             target/linux/kirkwood/patches-6.12/204-mwl8k-cap-derived-antennas.patch
+          cp "$GITHUB_WORKSPACE/firmware/openwrt-25.12/experimental/mwl8k-ea3500-2tx-profile.patch" \
+            target/linux/kirkwood/patches-6.12/205-mwl8k-ea3500-2tx-profile.patch
+          grep -q 'MWL8K_EA3500_2GHZ_TX_MASK' \
+            target/linux/kirkwood/patches-6.12/205-mwl8k-ea3500-2tx-profile.patch
 
       - name: Configure EA3500 experiment
         working-directory: openwrt
@@ -88,7 +94,7 @@ jobs:
           grep -qx 'CONFIG_PACKAGE_luci=y' .config
           grep -qx 'CONFIG_LUCI_LANG_zh_Hans=y' .config
           ! grep -qx 'CONFIG_PACKAGE_kmod-bonding=y' .config
-          echo 'Opt-in MWL8K capability experiment selected; dual-CPU patch remains excluded.'
+          echo 'Opt-in EA3500 MWL8K capability + 2.4 GHz antenna profile selected; dual-CPU patch remains excluded.'
 
       - name: Download package sources
         working-directory: openwrt
@@ -128,7 +134,7 @@ jobs:
       - name: Upload experimental outputs (not a release)
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: ea3500-mwl8k-capability-experiment-${{ github.sha }}
+          name: ea3500-mwl8k-2tx-profile-experiment-${{ github.sha }}
           path: |
             openwrt/bin/targets/kirkwood/generic/*
             ea3500-experiment-images.sha256

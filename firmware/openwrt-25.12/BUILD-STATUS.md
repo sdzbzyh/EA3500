@@ -51,6 +51,6 @@
 ## 当前下一步：验证构建并完善可证实的下游差异
 
 1. 确认 run [#49692712696](https://github.com/sdzbzyh/EA3500/actions/runs/49692712696) 是否通过浅克隆 feed 检出、应用 MWL8K 实验 patch 和 EA3500 镜像构建；并确认 [#49692712679](https://github.com/sdzbzyh/EA3500/actions/runs/49692712679) 常规完整候选是否无回归。
-2. 将原厂明确的 2.4 GHz TX/RX antenna masks 对照 OpenWrt 6.12 MWL8K 机制；区分 GET_HW_SPEC capability、公用 RF_ANTENNA mask 和原厂按频段策略。只有能正确映射到 EA3500 2.4 GHz、且补丁构建后，才创建独立实验变体。
+2. 原厂明确的 2.4 GHz TX/RX antenna masks 已实现为 opt-in `mwl8k-ea3500-2tx-profile.patch`：在 capability patch 之后，仅对 EA3500 PCI IDs 且 firmware 明确报告 2.4 GHz-only、并确认目标链存在时，选择 TX `0x5` / RX `0x3` 和两条 HT stream；条件不满足时回退到 firmware capability。离线检查已验证两补丁在 Linux v6.12 源码上按序应用；提交后须观察新的 Actions 构建是否能编译，并且该实验还未设备实测。
 3. 复核原厂 QoS/bridge-netfilter 行为与当前 OpenWrt 默认实现，筛出实际节省 CPU 或提升吞吐的下游差异；原厂默认 QoS 为关闭，不能把可选整形误当加速。
 4. 所有性能/稳定性收益均需可重复的 A/B 测试证据。当前没有第二无线链 mask、CPU port 6、QoS 或 GPIO 改动进入默认镜像。继续避免修改 U-Boot、分区或设备数据。

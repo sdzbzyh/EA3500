@@ -16,6 +16,8 @@ BASE = ROOT / "firmware" / "openwrt-25.12"
 SEED = BASE / "ea3500.config.seed"
 PATCH = BASE / "experimental" / "ea3500-dual-cpu.patch"
 MWL8K_PATCH = BASE / "experimental" / "mwl8k-cap-derived-antennas.patch"
+MWL8K_EA3500_PATCH = BASE / "experimental" / "mwl8k-ea3500-2tx-profile.patch"
+MWL8K_WORKFLOW = ROOT / ".github" / "workflows" / "ea3500-mwl8k-experiment.yml"
 FRAGMENT = BASE / "experimental" / "ea3500-dual-cpu.config.fragment"
 LUCI_DEFAULT = BASE / "files" / "etc" / "uci-defaults" / "99-luci-zh-cn"
 WORKFLOW = ROOT / ".github" / "workflows" / "ea3500-openwrt-build.yml"
@@ -120,8 +122,21 @@ def main() -> int:
     require("MWL8K_RF_ANTENNA_RX, 0x3" not in added_mwl8k_lines
             and "MWL8K_RF_ANTENNA_TX, 0x7" not in added_mwl8k_lines,
             "MWL8K experiment still uses unconditional antenna masks")
-    require("mwl8k-cap-derived-antennas.patch" not in WORKFLOW.read_text(encoding="utf-8"),
-            "unverified MWL8K experiment must not leak into the default firmware build")
+    ea3500_patch = MWL8K_EA3500_PATCH.read_text(encoding="utf-8")
+    for marker in ["PCI_VENDOR_ID_MARVELL", "0x2a41", "0x2a42",
+                   "MWL8K_EA3500_2GHZ_RX_MASK", "MWL8K_EA3500_2GHZ_TX_MASK",
+                   "MWL8K_CAP_RX_ANTENNA_SHIFT", "MWL8K_CAP_TX_ANTENNA_SHIFT",
+                   "using firmware-reported streams", "mwl8k_is_ea3500_2ghz_radio"]:
+        require(marker in ea3500_patch, f"EA3500 MWL8K profile patch missing {marker!r}")
+    require("mwl8k-cap-derived-antennas.patch" not in WORKFLOW.read_text(encoding="utf-8")
+            and "mwl8k-ea3500-2tx-profile.patch" not in WORKFLOW.read_text(encoding="utf-8"),
+            "unverified MWL8K experiments must not leak into the default firmware build")
+    experiment_workflow = MWL8K_WORKFLOW.read_text(encoding="utf-8")
+    for marker in ["204-mwl8k-cap-derived-antennas.patch",
+                   "205-mwl8k-ea3500-2tx-profile.patch",
+                   "mwl8k-ea3500-2tx-profile.patch"]:
+        require(marker in experiment_workflow,
+                f"opt-in MWL8K workflow missing ordered patch {marker!r}")
     if args.mwl8k_source:
         require(args.mwl8k_source.is_file() and args.mwl8k_source.name == "mwl8k.c",
                 "--mwl8k-source must name an exact mwl8k.c file")
@@ -130,13 +145,15 @@ def main() -> int:
             target = tree / "drivers" / "net" / "wireless" / "marvell" / "mwl8k.c"
             target.parent.mkdir(parents=True)
             shutil.copy2(args.mwl8k_source, target)
-            result = subprocess.run(
-                ["patch", "--dry-run", "--batch", "-p1", "-d", str(tree)],
-                input=mwl8k_patch, text=True, capture_output=True, check=False,
-            )
-            if result.returncode:
-                raise AssertionError("MWL8K patch dry-run failed:\\n" + result.stdout + result.stderr)
-        print("PASS: experimental antenna-capability patch applies to the supplied mwl8k.c")
+            for patch_text in (mwl8k_patch, ea3500_patch):
+                result = subprocess.run(
+                    ["patch", "--batch", "-p1", "-d", str(tree)],
+                    input=patch_text, text=True, capture_output=True, check=False,
+                )
+                if result.returncode:
+                    raise AssertionError("ordered MWL8K patch apply failed:\\n" +
+                                         result.stdout + result.stderr)
+        print("PASS: capability and EA3500 2.4 GHz profile patches apply in order")
     else:
         print("SKIP: MWL8K patch dry-run (pass --mwl8k-source PATH to run it)")
 

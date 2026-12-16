@@ -1,0 +1,81 @@
+--- a/drivers/net/wireless/marvell/mwl8k.c
++++ b/drivers/net/wireless/marvell/mwl8k.c
+@@ -2391,6 +2391,22 @@
+ #define MWL8K_CAP_5GHZ			0x00000004
+ #define MWL8K_CAP_2GHZ4			0x00000001
+ 
++#define MWL8K_EA3500_PCI_DEVICE_1	0x2a41
++#define MWL8K_EA3500_PCI_DEVICE_2	0x2a42
++#define MWL8K_EA3500_2GHZ_RX_MASK	0x3
++#define MWL8K_EA3500_2GHZ_TX_MASK	0x5
++
++static bool
++mwl8k_is_ea3500_2ghz_radio(struct mwl8k_priv *priv, u32 caps)
++{
++	u32 band = caps & MWL8K_CAP_BAND_MASK;
++
++	return priv->pdev->vendor == PCI_VENDOR_ID_MARVELL &&
++		(priv->pdev->device == MWL8K_EA3500_PCI_DEVICE_1 ||
++		 priv->pdev->device == MWL8K_EA3500_PCI_DEVICE_2) &&
++		(!band || band == MWL8K_CAP_2GHZ4);
++}
++
+ static void
+ mwl8k_set_ht_caps(struct ieee80211_hw *hw,
+ 		  struct ieee80211_supported_band *band, u32 cap)
+@@ -2457,9 +2473,38 @@
+ 		MWL8K_CAP_TX_ANTENNA_SHIFT;
+ 
+ 	if ((caps & MWL8K_CAP_2GHZ4) || !(caps & MWL8K_CAP_BAND_MASK)) {
++		u32 caps_24 = caps;
++
+ 		mwl8k_setup_2ghz_band(hw);
+-		if (caps & MWL8K_CAP_MIMO)
+-			mwl8k_set_ht_caps(hw, &priv->band_24, caps);
++		if (caps & MWL8K_CAP_MIMO) {
++			if (mwl8k_is_ea3500_2ghz_radio(priv, caps)) {
++				u32 rx_caps = (caps & MWL8K_CAP_RX_ANTENNA_MASK) >>
++					    MWL8K_CAP_RX_ANTENNA_SHIFT;
++				u32 tx_caps = (caps & MWL8K_CAP_TX_ANTENNA_MASK) >>
++					    MWL8K_CAP_TX_ANTENNA_SHIFT;
++
++				if ((rx_caps & MWL8K_EA3500_2GHZ_RX_MASK) ==
++				    MWL8K_EA3500_2GHZ_RX_MASK &&
++				    (tx_caps & MWL8K_EA3500_2GHZ_TX_MASK) ==
++				    MWL8K_EA3500_2GHZ_TX_MASK) {
++					caps_24 &= ~(MWL8K_CAP_RX_ANTENNA_MASK |
++						 MWL8K_CAP_TX_ANTENNA_MASK);
++					caps_24 |= MWL8K_EA3500_2GHZ_RX_MASK <<
++						   MWL8K_CAP_RX_ANTENNA_SHIFT;
++					caps_24 |= MWL8K_EA3500_2GHZ_TX_MASK <<
++						   MWL8K_CAP_TX_ANTENNA_SHIFT;
++					wiphy_info(hw->wiphy,
++						   "EA3500 2.4 GHz two-TX profile: RX %#x TX %#x\n",
++						   MWL8K_EA3500_2GHZ_RX_MASK,
++						   MWL8K_EA3500_2GHZ_TX_MASK);
++				} else {
++					wiphy_warn(hw->wiphy,
++						   "EA3500 2.4 GHz profile lacks required firmware antenna capabilities; "
++						   "using firmware-reported streams\n");
++				}
++			}
++			mwl8k_set_ht_caps(hw, &priv->band_24, caps_24);
++		}
+ 	}
+ 
+ 	if (caps & MWL8K_CAP_5GHZ) {
+@@ -5996,6 +6041,14 @@
+ 			  MWL8K_CAP_RX_ANTENNA_SHIFT;
+ 	tx_antenna_mask = (priv->caps & MWL8K_CAP_TX_ANTENNA_MASK) >>
+ 			  MWL8K_CAP_TX_ANTENNA_SHIFT;
++	if (mwl8k_is_ea3500_2ghz_radio(priv, priv->caps) &&
++	    (rx_antenna_mask & MWL8K_EA3500_2GHZ_RX_MASK) ==
++	    MWL8K_EA3500_2GHZ_RX_MASK &&
++	    (tx_antenna_mask & MWL8K_EA3500_2GHZ_TX_MASK) ==
++	    MWL8K_EA3500_2GHZ_TX_MASK) {
++		rx_antenna_mask = MWL8K_EA3500_2GHZ_RX_MASK;
++		tx_antenna_mask = MWL8K_EA3500_2GHZ_TX_MASK;
++	}
+ 	wiphy_info(hw->wiphy, "Firmware antenna masks: RX %#x TX %#x\n",
+ 		   rx_antenna_mask, tx_antenna_mask);
+ 
