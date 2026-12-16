@@ -108,12 +108,14 @@ jobs:
             CONFIG_LUCI_LANG_zh_Hans \
             CONFIG_PACKAGE_apk-mbedtls \
             CONFIG_PACKAGE_ip-bridge \
+            CONFIG_PACKAGE_zram-swap \
             CONFIG_PACKAGE_kmod-bonding; do
             grep -qx "${symbol}=y" .config || { echo "Missing required config: $symbol" >&2; exit 1; }
           done
           cat > "$GITHUB_WORKSPACE/INTEGRATED-EXPERIMENT-CONTENTS.txt" <<'EOF'
           Integrated opt-in EA3500 experiment contents:
           - OpenWrt 25.12 official EA3500 full-feature package seed (LuCI, APK, Chinese UI, USB, MWL8K)
+          - zram-swap enabled at first boot to mitigate 64 MiB RAM OOMs
           - MWL8K capability-derived antenna handling
           - EA3500 2.4 GHz 3RX/2TX profile and TX2 action 3 / mode 0x0505, capability guarded
           - Experimental DTS exposure of switch CPU port 6 / eth1
@@ -148,7 +150,7 @@ jobs:
           done
           mapfile -t manifests < <(find "$out" -maxdepth 1 -type f -iname '*ea3500*manifest' -print)
           (( ${#manifests[@]} > 0 )) || { echo 'No EA3500 package manifest found' >&2; exit 1; }
-          for pkg in apk-mbedtls luci-app-package-manager luci-i18n-base-zh-cn ip-bridge mwl8k-firmware kmod-bonding; do
+          for pkg in apk-mbedtls luci-app-package-manager luci-i18n-base-zh-cn ip-bridge mwl8k-firmware kmod-zram zram-swap kmod-bonding; do
             grep -q "^${pkg} -" "${manifests[0]}" || { echo "Missing package in manifest: $pkg" >&2; exit 1; }
           done
           printf '%s\n' "${images[@]}"

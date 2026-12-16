@@ -92,6 +92,7 @@ jobs:
           grep -qx 'CONFIG_LUCI_LANG_zh_Hans=y' .config
           grep -qx 'CONFIG_PACKAGE_apk-mbedtls=y' .config
           grep -qx 'CONFIG_PACKAGE_ip-bridge=y' .config
+          grep -qx 'CONFIG_PACKAGE_zram-swap=y' .config
           ! grep -qx 'CONFIG_PACKAGE_kmod-bonding=y' .config
           echo 'EA3500 full-feature candidate configuration confirmed.'
 
@@ -142,7 +143,7 @@ jobs:
             find "$out" -maxdepth 1 -type f -printf '%f\n' >&2
             exit 1
           fi
-          for pkg in apk-mbedtls luci-app-package-manager luci-i18n-base-zh-cn ip-bridge mwl8k-firmware; do
+          for pkg in apk-mbedtls luci-app-package-manager luci-i18n-base-zh-cn ip-bridge mwl8k-firmware kmod-zram zram-swap; do
             grep -q "^${pkg} -" "${manifests[0]}" || { echo "Missing required package in image manifest: $pkg" >&2; exit 1; }
           done
 

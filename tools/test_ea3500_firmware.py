@@ -21,6 +21,7 @@ MWL8K_WORKFLOW = ROOT / ".github" / "workflows" / "ea3500-mwl8k-experiment.yml"
 INTEGRATED_WORKFLOW = ROOT / ".github" / "workflows" / "ea3500-integrated-experiments.yml"
 FRAGMENT = BASE / "experimental" / "ea3500-dual-cpu.config.fragment"
 LUCI_DEFAULT = BASE / "files" / "etc" / "uci-defaults" / "99-luci-zh-cn"
+ZRAM_DEFAULT = BASE / "files" / "etc" / "uci-defaults" / "90-enable-zram-swap"
 WORKFLOW = ROOT / ".github" / "workflows" / "ea3500-openwrt-build.yml"
 CLOSED_SOURCE_REVIEW = ROOT / "docs" / "closed-source-components-zh.md"
 FEEDS_LOCK = BASE / "feeds.lock"
@@ -68,6 +69,7 @@ def main() -> int:
         "CONFIG_PACKAGE_kmod-usb-storage": "y",
         "CONFIG_PACKAGE_kmod-fs-ext4": "y",
         "CONFIG_PACKAGE_block-mount": "y",
+        "CONFIG_PACKAGE_zram-swap": "y",
     }
     for key, value in required.items():
         require(cfg.get(key) == value, f"default seed missing/wrong {key}={value}")
@@ -79,6 +81,11 @@ def main() -> int:
             "first-boot Simplified Chinese LuCI default is missing or not executable")
     require("zh_cn" in LUCI_DEFAULT.read_text(encoding="utf-8"),
             "first-boot LuCI default does not select zh_cn")
+    require(ZRAM_DEFAULT.is_file() and ZRAM_DEFAULT.stat().st_mode & 0o111,
+            "first-boot zram-swap activation is missing or not executable")
+    require("/etc/init.d/zram enable" in ZRAM_DEFAULT.read_text(encoding="utf-8")
+            and "/etc/init.d/zram start" in ZRAM_DEFAULT.read_text(encoding="utf-8"),
+            "zram swap must be enabled and started on first boot")
     feed_rows = [line.split() for line in FEEDS_LOCK.read_text(encoding="utf-8").splitlines()
                  if line.strip() and not line.lstrip().startswith("#")]
     require({row[0] for row in feed_rows} == {"packages", "luci", "routing", "telephony", "video"}
@@ -88,7 +95,7 @@ def main() -> int:
     for marker in ["./scripts/feeds update -a", "./scripts/feeds install -a",
                    "feeds.lock", "repositories.d/distfeeds.list", "cancel-in-progress: false",
                    "CONFIG_LUCI_LANG_zh_Hans=y",
-                   "CONFIG_PACKAGE_apk-mbedtls=y"]:
+                   "CONFIG_PACKAGE_apk-mbedtls=y", "CONFIG_PACKAGE_zram-swap=y"]:
         require(marker in workflow, f"build workflow missing full-feature guard {marker!r}")
     require(CLOSED_SOURCE_REVIEW.is_file(), "closed-source component assessment is missing")
     print("PASS: LuCI package manager, APK, Chinese defaults/translations, and feed setup are selected")
@@ -145,15 +152,17 @@ def main() -> int:
     experiment_workflow = MWL8K_WORKFLOW.read_text(encoding="utf-8")
     for marker in ["204-mwl8k-cap-derived-antennas.patch",
                    "205-mwl8k-ea3500-2tx-profile.patch",
-                   "mwl8k-ea3500-2tx-profile.patch"]:
+                   "mwl8k-ea3500-2tx-profile.patch",
+                   "CONFIG_PACKAGE_zram-swap=y", "kmod-zram zram-swap"]:
         require(marker in experiment_workflow,
                 f"opt-in MWL8K workflow missing ordered patch {marker!r}")
     integrated_workflow = INTEGRATED_WORKFLOW.read_text(encoding="utf-8")
     for marker in ["ea3500-dual-cpu.patch", "ea3500-dual-cpu.config.fragment",
                    "204-mwl8k-cap-derived-antennas.patch",
                    "205-mwl8k-ea3500-2tx-profile.patch",
-                   "CONFIG_PACKAGE_kmod-bonding", "CONFIG_PACKAGE_luci",
-                   "INTEGRATED-EXPERIMENT-CONTENTS.txt", "20 * 1024 * 1024"]:
+                   "CONFIG_PACKAGE_kmod-bonding", "CONFIG_PACKAGE_zram-swap",
+                   "CONFIG_PACKAGE_luci", "INTEGRATED-EXPERIMENT-CONTENTS.txt",
+                   "20 * 1024 * 1024"]:
         require(marker in integrated_workflow,
                 f"integrated experiment workflow missing {marker!r}")
     require("cp \"$GITHUB_WORKSPACE/firmware/openwrt-25.12/experimental/ap8x.ko\"" not in integrated_workflow,

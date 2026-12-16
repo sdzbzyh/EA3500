@@ -1,0 +1,8 @@
+#!/bin/sh
+# Start compressed swap on this 64 MiB EA3500 to reduce memory-pressure OOMs.
+# zram-swap defaults to about half of detected RAM and allocates backing pages on demand.
+if [ -x /etc/init.d/zram ]; then
+	/etc/init.d/zram enable
+	/etc/init.d/zram start
+fi
+exit 0

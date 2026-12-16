@@ -9,6 +9,7 @@
 - OpenWrt 25.12 固定源码与 feeds、EA3500 官方设备 profile、LuCI、简体中文、APK/mBed TLS、APK 管理器与 HTTPS feeds、USB storage/ext4/block-mount、`ip-bridge`。
 - MWL8K capability-derived antenna patch 与 EA3500 2.4 GHz profile patch：在 AP firmware、设备/band 以及能力位图 guard 匹配时，采用 RX `0x7`、主 TX `0x5` 和 TX2 action 3 / mode `0x0505`；仅在设备报告所需链能力时启用。
 - EA3500 DTS 暴露 switch CPU port 6 / `eth1`，并构建 `kmod-bonding`，供手动实验。
+- 为回应 EA3500 64 MiB RAM 上 APK 并发及双 radio 启动时的 OOM 日志，default seed 增加 `zram-swap` 并首启激活压缩 swap。
 - Actions 对 factory image 执行 20 MiB slot ceiling 检查，检查包含的关键包、生成镜像 SHA-256 并上传 artifact。
 
 ## 构建结果

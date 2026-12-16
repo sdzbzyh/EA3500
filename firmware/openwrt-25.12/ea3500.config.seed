@@ -24,3 +24,7 @@ CONFIG_PACKAGE_ip-bridge=y
 CONFIG_PACKAGE_kmod-usb-storage=y
 CONFIG_PACKAGE_kmod-fs-ext4=y
 CONFIG_PACKAGE_block-mount=y
+
+# 64 MiB EA3500 RAM is vulnerable to OOM during concurrent APK and dual-radio startup.
+# Enable compressed zram swap; size defaults to half of detected RAM.
+CONFIG_PACKAGE_zram-swap=y

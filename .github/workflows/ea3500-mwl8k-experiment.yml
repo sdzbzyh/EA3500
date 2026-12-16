@@ -6,6 +6,9 @@ on:
       - arena/968a9058-ea3500
     paths:
       - .github/workflows/ea3500-mwl8k-experiment.yml
+      - firmware/openwrt-25.12/ea3500.config.seed
+      - firmware/openwrt-25.12/feeds.lock
+      - firmware/openwrt-25.12/files/**
       - firmware/openwrt-25.12/experimental/mwl8k-cap-derived-antennas.patch
       - firmware/openwrt-25.12/experimental/mwl8k-ea3500-2tx-profile.patch
   workflow_dispatch:
@@ -93,6 +96,7 @@ jobs:
           grep -qx 'CONFIG_PACKAGE_kmod-mwl8k=y' .config
           grep -qx 'CONFIG_PACKAGE_luci=y' .config
           grep -qx 'CONFIG_LUCI_LANG_zh_Hans=y' .config
+          grep -qx 'CONFIG_PACKAGE_zram-swap=y' .config
           ! grep -qx 'CONFIG_PACKAGE_kmod-bonding=y' .config
           echo 'Opt-in EA3500 MWL8K capability + 2.4 GHz antenna profile selected; dual-CPU patch remains excluded.'
 
@@ -114,7 +118,7 @@ jobs:
           (( ${#images[@]} > 0 )) || { echo 'No EA3500 images found' >&2; exit 1; }
           mapfile -t manifests < <(find "$out" -maxdepth 1 -type f -iname '*ea3500*manifest' -print)
           (( ${#manifests[@]} > 0 )) || { echo 'No EA3500 package manifest found' >&2; exit 1; }
-          for pkg in apk-mbedtls luci-app-package-manager luci-i18n-base-zh-cn mwl8k-firmware; do
+          for pkg in apk-mbedtls luci-app-package-manager luci-i18n-base-zh-cn mwl8k-firmware kmod-zram zram-swap; do
             grep -q "^${pkg} -" "${manifests[0]}" || { echo "Missing package: $pkg" >&2; exit 1; }
           done
           mapfile -t factory < <(find "$out" -maxdepth 1 -type f -iname '*ea3500*factory.bin' -print)

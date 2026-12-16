@@ -24,7 +24,7 @@ GitHub 上还找到一个 EA3500 自定义 OpenWrt 构建仓库 [KazuDante89/EA3
 
 ## 构建配置
 
-配置种子在本目录的 [`ea3500.config.seed`](ea3500.config.seed)。完整候选选择官方 EA3500 profile、MWL8K/WPA、LuCI、APK/mBed TLS、LuCI 包管理器、简体中文翻译、DSA bridge 工具及 USB/ext4/block-mount 存储组件。构建 workflow 更新所有标准官方 feeds，随后按 [`feeds.lock`](feeds.lock) 固定五个 feed 的 commit 再安装；具体版本随 artifact 附带。LuCI 首启默认通过 UCI defaults 固定为简体中文。无线/DSA/GPIO 等官方设备包也会由 profile 自动带入。种子没有把 country 锁为 FCC/US；原厂解构显示区域来自 SKU 并对应不同信道/功率表，设备首次配置应按其实际使用地区设定。原厂表不能直接交给 MWL8K，详见 [`原厂 rootfs 分析`](../../docs/vendor-rootfs-analysis-zh.md)及[闭源组件评估](../../docs/closed-source-components-zh.md)。完整候选 artifact 已构建并由用户报告刷入；但该镜像尚未完成全面实机功能验收。不要把它和旧 headless/GUI baseline 混淆，也不要继续刷写、切槽或改 U-Boot/分区，直到确认恢复路径和启动参数。当前设备结果见 [`首启验证记录`](../../docs/first-boot-validation-zh.md)。
+配置种子在本目录的 [`ea3500.config.seed`](ea3500.config.seed)。完整候选选择官方 EA3500 profile、MWL8K/WPA、LuCI、APK/mBed TLS、LuCI 包管理器、简体中文翻译、DSA bridge 工具、USB/ext4/block-mount 存储组件，并默认启用 zram-swap 缓解 64 MiB 内存下的 OOM。构建 workflow 更新所有标准官方 feeds，随后按 [`feeds.lock`](feeds.lock) 固定五个 feed 的 commit 再安装；具体版本随 artifact 附带。LuCI 首启默认通过 UCI defaults 固定为简体中文。无线/DSA/GPIO 等官方设备包也会由 profile 自动带入。种子没有把 country 锁为 FCC/US；原厂解构显示区域来自 SKU 并对应不同信道/功率表，设备首次配置应按其实际使用地区设定。原厂表不能直接交给 MWL8K，详见 [`原厂 rootfs 分析`](../../docs/vendor-rootfs-analysis-zh.md)及[闭源组件评估](../../docs/closed-source-components-zh.md)。完整候选 artifact 已构建并由用户报告刷入；但该镜像尚未完成全面实机功能验收。不要把它和旧 headless/GUI baseline 混淆，也不要继续刷写、切槽或改 U-Boot/分区，直到确认恢复路径和启动参数。当前设备结果见 [`首启验证记录`](../../docs/first-boot-validation-zh.md)。
 
 在可联网的 Linux 构建机上：
 
