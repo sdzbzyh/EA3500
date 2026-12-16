@@ -24,7 +24,7 @@
 
 ## 完整功能候选与当前 Actions 状态
 
-截至 2026-12-15 UTC，完整候选 run [#49545480767](https://github.com/sdzbzyh/EA3500/actions/runs/49545480767) 已 `completed / success`。固定 OpenWrt source、五个 pinned feeds、首启默认配置、`make defconfig`、源码下载、完整构建、镜像/manifest/仓库检查及 artifact 上传全部通过。产物为 `ea3500-openwrt-25.12-full-candidate-c889da7a18b74eee6a966f17df0211121cd5948f`，24,989,220 bytes，Actions 页面保留 14 天；包含目标输出、SHA-256、feed revisions 和生成的 APK distribution feed 配置。workflow 检查 EA3500 factory image 小于等于 20 MiB，并在设备 manifest 中确认 APK、LuCI package manager、简体中文翻译、ip-bridge、MWL8K firmware。用户已报告刷入最新产物，但尚未提供刷后实机日志/功能验收结果。
+截至 2026-12-15 UTC，完整候选 run [#49545480767](https://github.com/sdzbzyh/EA3500/actions/runs/49545480767) 已 `completed / success`。固定 OpenWrt source、五个 pinned feeds、首启默认配置、`make defconfig`、源码下载、完整构建、镜像/manifest/仓库检查及 artifact 上传全部通过。产物为 `ea3500-openwrt-25.12-full-candidate-c889da7a18b74eee6a966f17df0211121cd5948f`，24,989,220 bytes，Actions 页面保留 14 天；包含目标输出、SHA-256、feed revisions 和生成的 APK distribution feed 配置。workflow 检查 EA3500 factory image 小于等于 20 MiB，并在设备 manifest 中确认 APK、LuCI package manager、简体中文翻译、ip-bridge、MWL8K firmware。用户已刷入最新产物并提交设备输出：运行 revision 与 pinned OpenWrt 短 hash 匹配；overlay 可用约 6.7 MiB；七类 APK feeds 全部 `apk update` 成功、索引 9,931 包；DSA/VLAN 基础和 1 Gbps LAN/WAN 链路有证据。Wi-Fi 仍未验收：`iw dev` 为空，两颗 PHY 均 TX/RX antennas 0，日志有 `RF_ANTENNA` error。启动命令行仍含旧厂商 MTD/JFFS2 参数，需只读评估；未写 U-Boot/分区。
 
 旧 GUI baseline run [#49543430969](https://github.com/sdzbzyh/EA3500/actions/runs/49543430969) 最终在 firmware build 步骤失败；该版本即使构建成功也仅包含 LuCI 与 `ip-bridge`，不是当前完整候选。请勿使用该 run 的任何残留输出替代 full-candidate artifact。
 

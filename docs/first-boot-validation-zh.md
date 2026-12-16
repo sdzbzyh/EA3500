@@ -43,25 +43,31 @@ logread | grep -E 'mwl8k|RF_ANTENNA|NVMEM|mv88e|link'
 
 ## 已刷入 full-candidate 后的下一步
 
-full-candidate run [#49545480767](https://github.com/sdzbzyh/EA3500/actions/runs/49545480767) 构建及自动镜像/manifest/feed 检查成功，artifact 名为 `ea3500-openwrt-25.12-full-candidate-c889da7a18b74eee6a966f17df0211121cd5948f`。用户报告已刷入；尚无此版本的串口/网络功能实测日志，因此不要把旧 baseline 日志当成新版本结果。
+full-candidate run [#49545480767](https://github.com/sdzbzyh/EA3500/actions/runs/49545480767) 构建及自动镜像/manifest/feed 检查成功，artifact 名为 `ea3500-openwrt-25.12-full-candidate-c889da7a18b74eee6a966f17df0211121cd5948f`。用户回报的实际运行 revision 为 `r0-efb7da7`，与构建源码短 hash 相符。
 
-先只用一台 LAN 有线客户端连接，确认 `192.168.1.1` LuCI 是否可达、是否简体中文；登录后立即设置唯一强 root 密码，不要让管理界面从 WAN 可达，也不要启用 WPS。无线国家码按设备实际使用地区设置。**此阶段不要再刷写、切另一启动槽、重启、写 U-Boot 环境或改分区。**
+### 已确认的 full-candidate 结果（2026-12-15 用户回报）
 
-可从 LAN SSH 或串口运行以下只读检查；`apk update` 只刷新仓库索引，不会安装软件包。先核对 feeds 和 overlay 空间，再决定是否继续：
+- 识别为 Linksys EA3500 (Audi)，Linux 6.12.121；系统以 SquashFS root + UBI/UBIFS overlay 启动。运行 `/overlay` 约 7.2 MiB，其中约 6.7 MiB 可用。
+- `/proc/mtd` 有 9 个分区；活动槽显示 kernel1 20 MiB、ubi 16 MiB，第二槽 kernel2 20 MiB、rootfs2 16 MiB。当前 `/proc/mtd` 与新布局相符，且根文件系统已实际挂载。
+- APK feeds 全部可访问；`apk update` 成功，报告 9,931 个可用包。这验证了在线 HTTPS feed、索引获取和基本联网，不等同于已验证安装/卸载任意包。
+- DSA bridge 已工作，`bridge vlan show` 显示 LAN 端口在 VLAN 1 untagged/PVID。ethernet2 一条 LAN 链路为 1 Gbps；`internet` WAN 链路为 1 Gbps，`apk update` 成功也证明 DNS/HTTPS 出网可用。其他未插线 LAN 口显示 no-carrier 是正常链路状态；LAN/WAN 隔离和所有端口仍需实际逐口验证。
+- 两个无线 PHY（2.4 GHz 与 5 GHz）被枚举，但 `iw dev` 没有虚拟接口；两者 Available Antennas 都是 TX 0/RX 0，启动日志仍有 `RF_ANTENNA` command error `0x2`。这是目前最大的功能缺口：不能据此宣称无线工作。接口为空可能与默认无线未启用/未配置有关，但天线命令错误需继续诊断。
+- `/proc/cmdline` 还携带旧式厂商 `mtdparts`/JFFS2 root 参数，与当前设备树分区及实际 SquashFS/UBI 挂载方式不一致；现有系统已成功启动，先不改环境或重启，保留为待审的 U-Boot/启动参数问题。
+
+### 当前安全与下一步
+
+用户贴出的 `/proc/cmdline` 含设备序列号、UUID、MAC 与 WPS PIN 等唯一数据，本仓库不保存其值。该 WPS PIN 应视为已泄露：若 WPS 开启，立即在 LuCI 关闭 WPS；不要再次分享未脱敏日志。先确认 LuCI 可达且为简体中文，并设置唯一强 root 密码；管理端只留在 LAN，不要开放到 WAN。无线国家码按设备实际部署地区设置，不要强制 FCC。
+
+接下来先只读确认无线是否仅因默认禁用而没有接口，并检查配置/状态（不要贴出 Wi-Fi 密钥或个人 SSID）：
 
 ```sh
-ubus call system board
-cat /etc/openwrt_release
-cat /proc/cmdline
-cat /proc/mtd
-df -h
-cat /etc/apk/repositories.d/distfeeds.list
-apk update
-ip link show
-bridge vlan show
-iw dev
-iw phy
-logread | grep -E 'mwl8k|RF_ANTENNA|NVMEM|mv88e|link|apk'
+uci show wireless | grep -E '=(wifi-device|wifi-iface)|\.disabled=|\.country=|\.channel=|\.band=|\.mode='
+wifi status
+iw reg get
+logread | grep -E 'mwl8k|RF_ANTENNA|NVMEM|firmware|cfg80211'
+df -h /overlay /tmp
 ```
 
-请回传以上结果的脱敏版本，以及 LAN/WAN 各端口的链路情况、LuCI/简体中文是否正常、`apk update` 的成功或错误信息、无线是否能创建 AP 并双向收发。分享前遮盖所有序列号、UUID、MAC、WPS PIN、公网 IP、Wi-Fi 密码和密钥。暂不安装额外包或设置 USB extroot，直到确认 feeds 签名更新成功且 `/overlay` 有足够余量。
+如果无线在 LuCI 中已配置且启用但仍无接口/天线为零，先不要反复重载驱动或移植原厂功率表；把脱敏输出发回，继续查 MWL8K/校准路径。若只是默认关闭，再按设备实际地区设置法规域、使用 WPA2/WPA3、关闭 WPS 后逐个测试 2.4/5 GHz AP 与双向收发。
+
+由于 overlay 只有约 6.7 MiB 空闲，暂不盲装包或配置 USB extroot。可以先浏览 LuCI 的软件包列表，但在安装前确认依赖和安装空间；内核模块尤其须匹配此镜像的精确内核 ABI。对于启动参数差异，先留存只读证据并评估恢复方案；**不要刷写、切启动槽、重启验证、写 U-Boot 环境或改分区**，直到确认下一次启动路径及恢复方式。
