@@ -66,7 +66,13 @@ OOM 日志（启动约 50 秒）进一步表明：`hostapd` 在处理 order-0 �
 
 用户确认约 339 秒后的有序重启是主动执行。随后提供的运行内存快照为 MemTotal 53,724 KiB、MemFree 17,492 KiB、MemAvailable 11,736 KiB；zram swap 使用 2,116/26,620 KiB，`mm_stat` 显示有约 1.97 MB 原始数据进入压缩设备；dmesg grep 未命中 OOM 或 MWL8K profile/TX2 确认信息。故 zram 确实活跃且该采样期间无 OOM，尚不足以证明持续高负载稳定；Profile 是否工作仍不明。
 
-本版建议仅做轻量 AP 客户端连通性和并发网络稳定性测试；不要在该版本上手动配置 CPU bond，也不要尝试 eth0/eth1 故障切换。用户尚未报告两个频段客户端实际 DHCP/网关/外网流量是否成功。之后另一份串口日志中，用户确认中间重启是手动的；两次启动均无 OOM，zram swap 分别有约 1,416 KiB / 1,952 KiB 使用，但两次检查 `/proc/net/bonding/bond0` 都报文件不存在。故 CPU-LAG 首启验收当前为失败/未建立，不能做链路聚合或故障切换测试。用户随后只读检查已确认 `/rom/etc/uci-defaults/95-ea3500-cpu-bond` 存在且 `network.ea3500_cpu_bond` 的 bond 参数已写入；netifd 注册 bonding handler，但没有 `bond0` netdev。根因定位为配置只定义了一个未被逻辑接口引用的设备，netifd 没有实例化它。修正将为 `bond0` 增加 `proto none` 的 network interface 引用，使 netifd 在启动时真正创建 bond；必须重新构建并再实测。
+## 最新整合镜像刷写与启动日志（2026-12-16）
+
+用户说明日志包含刷写过程以及其后的一次手动重启（日志另有 sysupgrade 正常完成后的自动重启）。刷写过程中，旧系统在 sysupgrade 阶段触发了真实 global OOM：日志显示 uhttpd、rpcd、urngd 等触发分配失败，内核先后杀死 hostapd、netifd 和 sysupgrade 进程；随后升级切入 ramdisk，明确打印 `sysupgrade successful` 并重启。故这次刷写最终成功，但 OOM 并未被 zram 实验消除（发生在新镜像启动之前）；尤其不能把进程被杀后仍继续到成功，推广为安全的刷写流程保证。
+
+升级后两次启动都加载 Linux 6.12.121、zram 26,620 KiB，bonding 驱动均创建了 `bond0`，但 `/proc/net/bonding/bond0` 两次都报告 `round-robin`、MII down，且无 slave interface 条目；这不是可用的双 CPU bond。关闭网络期间内核又报告尝试移除 `-eth0` / `-eth1` 无效。实机日志反证了上一版首启配置的正确性：netifd UCI bonding 使用 `policy` 和 `monitor_interval`，上一版却写成内核 sysfs 名 `mode` 与 `miimon`，所以实际落回默认 round-robin、轮询为 0。已修正首启脚本及 workflow/test 校验为 `policy='balance-xor'` 和 `monitor_interval='100'`，需重建并安全评估后再刷；成员没有出现在运行时状态，原因尚不能仅凭这份日志定论，下一版必须先验收 `Slave Interface`、MII 状态及 DSA LAG 日志，未通过前不做 failover/吞吐测试。
+
+日志中的第二次手动重启后，两块 AP firmware 可启动，zram 有使用；未找到 EA3500 2.4 GHz profile/TX2 确认行，所以无线 profile 和客户端性能仍未验收。
 
 ## 之前的本地构建尝试
 

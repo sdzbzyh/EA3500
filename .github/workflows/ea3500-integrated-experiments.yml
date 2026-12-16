@@ -109,6 +109,10 @@ jobs:
           cp "$GITHUB_WORKSPACE/firmware/openwrt-25.12/ea3500.config.seed" .config
           cat "$GITHUB_WORKSPACE/firmware/openwrt-25.12/experimental/ea3500-dual-cpu.config.fragment" >> .config
           grep -q "network.ea3500_cpu_bond.type='bonding'" files/etc/uci-defaults/95-ea3500-cpu-bond
+          grep -q "network.ea3500_cpu_bond.policy='balance-xor'" files/etc/uci-defaults/95-ea3500-cpu-bond
+          grep -q "network.ea3500_cpu_bond.monitor_interval='100'" files/etc/uci-defaults/95-ea3500-cpu-bond
+          ! grep -q "network.ea3500_cpu_bond.mode=" files/etc/uci-defaults/95-ea3500-cpu-bond
+          ! grep -q "network.ea3500_cpu_bond.miimon=" files/etc/uci-defaults/95-ea3500-cpu-bond
           grep -q "network.ea3500_cpu_bond.ports='eth0'" files/etc/uci-defaults/95-ea3500-cpu-bond
           grep -q "network.ea3500_cpu_bond.ports='eth1'" files/etc/uci-defaults/95-ea3500-cpu-bond
           grep -q "network.ea3500_cpu_bond_iface.device='bond0'" files/etc/uci-defaults/95-ea3500-cpu-bond

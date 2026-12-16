@@ -6,9 +6,11 @@ uci -q delete network.ea3500_cpu_bond
 uci set network.ea3500_cpu_bond='device'
 uci set network.ea3500_cpu_bond.name='bond0'
 uci set network.ea3500_cpu_bond.type='bonding'
-uci set network.ea3500_cpu_bond.mode='balance-xor'
+# netifd uses 'policy' and 'monitor_interval'; kernel bonding's sysfs names
+# ('mode' and 'miimon') are not the UCI option names.
+uci set network.ea3500_cpu_bond.policy='balance-xor'
 uci set network.ea3500_cpu_bond.xmit_hash_policy='layer2+3'
-uci set network.ea3500_cpu_bond.miimon='100'
+uci set network.ea3500_cpu_bond.monitor_interval='100'
 uci add_list network.ea3500_cpu_bond.ports='eth0'
 uci add_list network.ea3500_cpu_bond.ports='eth1'
 # Make netifd instantiate the otherwise-unreferenced bond device at boot.

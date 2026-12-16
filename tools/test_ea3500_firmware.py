@@ -177,14 +177,18 @@ def main() -> int:
             "integrated CPU-bond first-boot configuration is missing or not executable")
     bond_default = CPU_BOND_DEFAULT.read_text(encoding="utf-8")
     for marker in ["network.ea3500_cpu_bond.type='bonding'",
-                   "network.ea3500_cpu_bond.mode='balance-xor'",
+                   "network.ea3500_cpu_bond.policy='balance-xor'",
                    "network.ea3500_cpu_bond.xmit_hash_policy='layer2+3'",
+                   "network.ea3500_cpu_bond.monitor_interval='100'",
                    "network.ea3500_cpu_bond.ports='eth0'",
                    "network.ea3500_cpu_bond.ports='eth1'",
                    "network.ea3500_cpu_bond_iface='interface'",
                    "network.ea3500_cpu_bond_iface.device='bond0'",
                    "network.ea3500_cpu_bond_iface.proto='none'"]:
         require(marker in bond_default, f"CPU bond defaults missing {marker!r}")
+    require("network.ea3500_cpu_bond.mode=" not in bond_default
+            and "network.ea3500_cpu_bond.miimon=" not in bond_default,
+            "bonding UCI must use netifd's policy and monitor_interval option names")
     require(not (BASE / "files" / "etc" / "uci-defaults" / CPU_BOND_DEFAULT.name).exists(),
             "experimental CPU bond must not leak into baseline images")
     cpu_lag_patch = CPU_LAG_PATCH.read_text(encoding="utf-8")
