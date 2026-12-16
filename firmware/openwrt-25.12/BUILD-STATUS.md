@@ -44,6 +44,18 @@ OOM 日志（启动约 50 秒）进一步表明：`hostapd` 在处理 order-0 �
 
 为缓解匿名用户态页占用，配置种子新增 OpenWrt `zram-swap` 包，并在首启启用默认压缩 swap（约检测 RAM 的一半，按需分配），三个 image workflow 对包清单/seed 作检查。需待新默认与集成镜像构建通过后再计划验证；不能把 zram 当成已经验证的根因修复。目前没有执行重刷，保持设备当前可启动状态。
 
+## zram 修正版的三种构建产物（head `56d92775cf84dd988a6282c6633633ad71101614`）
+
+三个 Actions run 均 `completed / success`；OpenWrt 编译、镜像限额、manifest 和 artifact 上传步骤全部通过。三者均包含 `zram-swap`，并由首启默认脚本启用 swap；factory image 均通过 20 MiB 槽位上限检查。Artifacts 预计保留至 2026-12-30，**均未做设备测试，也不能据此判定 OOM 已修复**。
+
+| 类型 | Actions run / artifact | 主要差异 | artifact 大小 |
+|---|---|---|---:|
+| Full-feature baseline | [#49750742179](https://github.com/sdzbzyh/EA3500/actions/runs/49750742179) · `ea3500-openwrt-25.12-full-candidate-56d92775cf84dd988a6282c6633633ad71101614`（ID `16982845921`） | 标准完整功能 + zram；不含 CPU6 DTS 实验及 EA3500 天线实验 patch | 25,057,450 bytes |
+| MWL8K experiment | [#49750742181](https://github.com/sdzbzyh/EA3500/actions/runs/49750742181) · `ea3500-mwl8k-2tx-profile-experiment-56d92775cf84dd988a6282c6633633ad71101614`（ID `16980581116`） | 在完整功能/zram 上加入 MWL8K capability 和 EA3500 2.4 GHz 2TX profile patch；不含 CPU6 | 25,055,864 bytes |
+| Integrated experiment | [#49750742254](https://github.com/sdzbzyh/EA3500/actions/runs/49750742254) · `ea3500-integrated-full-cpu6-mwl8k-experiment-56d92775cf84dd988a6282c6633633ad71101614`（ID `16981650184`） | 同时加入 MWL8K 天线实验、CPU port 6 DTS patch 和 `kmod-bonding`；不自动创建 bond 或切换流量 | 25,283,280 bytes |
+
+若下一步要单独验证 OOM 缓解，应优先用 **Full-feature baseline**，以避免把射频与 CPU port 实验一起引入；不要拿 integrated 镜像做第一轮 zram 验证。以上大小是打包后的 Actions artifact，不是 factory image 大小。
+
 ## 之前的本地构建尝试
 
 - 在本地 sandbox 从 GitHub 上游源码编译 ncurses 6.4 和 GNU awk 5.1.60；GNU awk 的文档目标因缺少 `makeinfo` 未完成，但可执行文件已安装到临时工具目录。
