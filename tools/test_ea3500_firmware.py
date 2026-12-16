@@ -124,11 +124,20 @@ def main() -> int:
             "MWL8K experiment still uses unconditional antenna masks")
     ea3500_patch = MWL8K_EA3500_PATCH.read_text(encoding="utf-8")
     for marker in ["PCI_VENDOR_ID_MARVELL", "0x2a41", "0x2a42",
-                   "MWL8K_EA3500_2GHZ_RX_MASK", "MWL8K_EA3500_2GHZ_TX_MASK",
-                   "MWL8K_CAP_RX_ANTENNA_SHIFT", "MWL8K_CAP_TX_ANTENNA_SHIFT",
-                   "using firmware-reported streams", "mwl8k_is_ea3500_2ghz_radio",
-                   "band == MWL8K_CAP_2GHZ4"]:
+                   "MWL8K_EA3500_2GHZ_RX_MASK",
+                   "MWL8K_EA3500_2GHZ_TX_MASK",
+                   "MWL8K_EA3500_2GHZ_TX2_MODE",
+                   "MWL8K_RF_ANTENNA_TX2", "MWL8K_CAP_RX_ANTENNA_SHIFT",
+                   "MWL8K_CAP_TX_ANTENNA_SHIFT", "using firmware-reported streams",
+                   "mwl8k_is_ea3500_2ghz_radio", "priv->ap_fw",
+                   "mwl8k_ea3500_2ghz_profile_has_chains",
+                   "failed to re-apply EA3500", "band == MWL8K_CAP_2GHZ4"]:
         require(marker in ea3500_patch, f"EA3500 MWL8K profile patch missing {marker!r}")
+    for macro, value in [("MWL8K_EA3500_2GHZ_RX_MASK", "0x7"),
+                         ("MWL8K_EA3500_2GHZ_TX_MASK", "0x5"),
+                         ("MWL8K_EA3500_2GHZ_TX2_MODE", "0x0505")]:
+        require(re.search(rf"^\+#define {macro}\s+{value}$", ea3500_patch, re.M),
+                f"EA3500 MWL8K profile has incorrect {macro} value")
     require("mwl8k-cap-derived-antennas.patch" not in WORKFLOW.read_text(encoding="utf-8")
             and "mwl8k-ea3500-2tx-profile.patch" not in WORKFLOW.read_text(encoding="utf-8"),
             "unverified MWL8K experiments must not leak into the default firmware build")

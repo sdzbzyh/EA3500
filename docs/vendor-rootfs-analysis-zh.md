@@ -19,7 +19,9 @@
 
 当前可行的适配不是搬运 `ap8x.ko`，而是选择 OpenWrt 25.12 EA3500 官方 profile：其 `kmod-mwl8k` PCI ID 表支持设备日志中的两个 ID，并依赖上游 `mwl8k-firmware`（MWL8366 固件）。这项来自原厂的硬件识别已经反映到 [`ea3500.config.seed`](../firmware/openwrt-25.12/ea3500.config.seed)。实际射频、EEPROM 和天线测试仍未做。
 
-对主槽启动脚本的进一步核对发现，原厂在 EA3500 / EA3500-EU 上明确把 **2.4 GHz** 设为 `txantenna 5`、`rxantenna 3`，并关闭 `3x3rate`；脚本注释称其为“2TX(2x3 mode)”。这说明原厂实际使用的 2.4 GHz TX 天线掩码是 `0x5`（链路 0、2），而不是简单使用全部三条 TX chain；RX 为 `0x3`。这是一条此前未纳入主线实验设计的关键板级策略证据，但它本身不能证明比 OpenWrt 主线更快：射频链编号/天线布局和固件命令语义仍需与 EA3500 校准数据及 Linux `mwl8k` 接口对上。不能把 `0x5` 全局套给 5 GHz，也不能仅凭 profile 差异宣称提升。
+两份原厂 JFFS2 rootfs 的 EA3500 启动脚本将 **2.4 GHz** 设为 `txantenna 5`、`rxantenna 3`，并关闭 `3x3rate`；注释明确写作“2TX(2x3 mode)”。这里 `rxantenna 3` 是原厂私有驱动的选择枚举，不是 Linux 的位图 `0x3`：公开 Marvell v5 驱动的注释将 RX mode 3 解释为 ABC，并把 RX chainmask `0x7` 映射为 mode 3、chainmask `0x3` 映射为 mode 2（AB）。因此，按可核实的 2x3 语义对接 MWL8K 时，目标是 TX mask `0x5`（链路 0、2）和 RX mask `0x7`（三条 RX 链），不能把原厂命令参数数值直接当作 mask。此映射比早先实验中的 RX `0x3` 更符合原厂注释和驱动映射，实验 patch 已据此修正。
+
+另一个重要证据来自两份 rootfs 随附的区域功率表：所有 2.4 GHz FCC/CE 信道行的末列均为 `0x505`。公开 Marvell v5 驱动将功率表末列解析为 `txantenna2`，按当前信道选中该字段，再用 RF_ANTENNA action `TX2=3` 发给 firmware；注释说明该独立参数服务于特定 MCS 速率组。故 EA3500 原厂 2.4 GHz 的实际辅助 TX2 值可从随附表格确认是 `0x0505`，不是此前仅看到的通用默认 `0x0203`。这里将 `0x0505` 视作不透明的原厂 command mode，不擅自拆解其 bit-field。主线 MWL8K 使用同一 RF_ANTENNA opcode/字段结构，实验 patch 现在只在 EA3500 AP firmware、2.4 GHz radio 且 firmware capability 同时含 RX `0x7`、TX `0x5` 时附加 action 3 / mode `0x0505`，并在信道配置变化后重发该 per-channel 设置；同时把 HT 能力广告设为 3RX/2TX。目标固件对 TX2 action 的兼容性仍须实机日志确认。区域表在 5 GHz 使用不同值，故该动作严格限制在识别出的 2.4 GHz radio，5 GHz 不改。以上是适配依据，不是性能提升证据。
 
 同一用户态服务还启用 `ampdutx`、`amsdu` 和 WMM；这些属于 802.11 聚合/QoS能力开关，不是可直接移植的优势结论，需核对当前 mac80211/MWL8K 默认行为是否等价，避免重复设置或改变兼容性。`frame_burst` 默认值由用户配置决定，不视作原厂固定性能优化。
 
@@ -51,14 +53,14 @@ rootfs 还包含原厂 JNAP 管理界面、`syscfg`/`sysevent` 服务框架、�
 
 可迁移的是用户可见功能的需求，再使用 OpenWrt 原生 UCI/ubus/LuCI、WPA/guest network、QoS、USB 文件系统/共享服务等重新实现。EA3500 的 NAND/RAM 资源有限，应按实际用途选择，而不是照搬原厂所有常驻服务。
 
-性能筛选方面，rootfs 的两个静态系统默认值都为 `qos_enable=0`；QoS 服务仅在配置启用时建立 HTB/SFQ 队列和 DSCP 分类，并依据填写的 WAN 速率整形。这是管理拥塞/时延的可选策略，不是默认转发加速，开启可能降低峰值吞吐并消耗旧 CPU 资源，故没有纳入设备默认构建。原厂 LAN 服务也把 bridge netfilter 的多个 sysctl 设为 0；这与降低桥接路径上的 netfilter 工作有关，但需与当前 OpenWrt bridge/firewall defaults 和数据路径逐项比较后，才能判断是否已有等效设置，现阶段不做重复覆写。
+性能筛选方面，rootfs 的两个静态系统默认值都为 `qos_enable=0`；QoS 服务仅在配置启用时建立 HTB/SFQ 队列和 DSCP 分类，并依据填写的 WAN 速率整形。这是管理拥塞/时延的可选策略，不是默认转发加速，开启可能降低峰值吞吐并消耗旧 CPU 资源，故没有纳入设备默认构建。原厂 LAN 服务关闭 bridge netfilter、VLAN-tagged 和 PPPoE-tagged 桥接过滤；对照固定 OpenWrt commit 的 `sysctl-br-netfilter.conf`，前三个 bridge netfilter 开关已默认关闭，而 Linux v6.12.121 的 `filter_vlan_tagged` / `filter_pppoe_tagged` 初始值也是 0。此项没有发现可增加的 EA3500 下游性能差异，不再重复覆写。
 
 ## 已落实与候选适配清单
 
 | 原厂发现 | 处理方式 | 状态 |
 |---|---|---|
 | 两个 PCI 无线 ID 对应 MWL8366 | 25.12 EA3500 profile + `kmod-mwl8k` + 依赖固件 | 已写入构建种子；待编译和实机验收 |
-| 原厂 EA3500 2.4 GHz 设置 TX mask `0x5`、RX mask `0x3`，禁用 3x3 rate | 作为按 band 的天线链映射/速率策略候选，先核实 MWL8K firmware capability 与主线上游控制接口 | 两个 rootfs 脚本已核实；尚未实现或性能测试，不能用全局 capability patch 代替 |
+| 原厂 EA3500 2.4 GHz `txantenna 5`、`rxantenna 3`、`3x3rate 0`；区域功率表末列 `txantenna2=0x505` | 将 RX enum 3 映射为三链 mask `0x7`，主 TX mask `0x5`，并在独立 opt-in 实验里测试 TX2 action 3 / mode `0x0505`；只在设备、AP firmware、频段和 firmware capability 符合时启用 | 两个 rootfs 表和公开 Marvell v5 命令映射已交叉核对；两补丁在 v6.12.121 精确 `mwl8k.c` 上按序应用通过。无完整 OpenWrt tree dry-run、编译或射频验证 |
 | 原厂 AP 用户 VAP 开启 AMPDU/AMSDU；系统默认 QoS 关闭 | 对照 mac80211 默认行为，避免重复启用；不移植旧 HTB/SFQ 默认作为加速 | 只读审计完成；未发现可直接转成默认性能适配的差异 |
 | FCC/CE 区域表由 SKU 选择 | 通用镜像不写死国家；按用户所在地配置 OpenWrt regulatory domain | 写入适配说明；尚未做板上测试 |
 | WPS/Reset、power LED | 使用上游 DTS，不复用 `bdutil` | 上游已有；需实测每项 GPIO |
