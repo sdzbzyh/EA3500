@@ -51,14 +51,14 @@ full-candidate run [#49545480767](https://github.com/sdzbzyh/EA3500/actions/runs
 - `/proc/mtd` 有 9 个分区；活动槽显示 kernel1 20 MiB、ubi 16 MiB，第二槽 kernel2 20 MiB、rootfs2 16 MiB。当前 `/proc/mtd` 与新布局相符，且根文件系统已实际挂载。
 - APK feeds 全部可访问；`apk update` 成功，报告 9,931 个可用包。这验证了在线 HTTPS feed、索引获取和基本联网，不等同于已验证安装/卸载任意包。
 - DSA bridge 已工作，`bridge vlan show` 显示 LAN 端口在 VLAN 1 untagged/PVID。ethernet2 一条 LAN 链路为 1 Gbps；`internet` WAN 链路为 1 Gbps，`apk update` 成功也证明 DNS/HTTPS 出网可用。其他未插线 LAN 口显示 no-carrier 是正常链路状态；LAN/WAN 隔离和所有端口仍需实际逐口验证。
-- 两个无线 PHY（2.4 GHz 与 5 GHz）被枚举，但 `iw dev` 没有虚拟接口；两者 Available Antennas 都是 TX 0/RX 0，启动日志仍有 `RF_ANTENNA` command error `0x2`。这是目前最大的功能缺口：不能据此宣称无线工作。接口为空可能与默认无线未启用/未配置有关，但天线命令错误需继续诊断。
+- 无线的后续状态输出显示两个 AP 都 `up=true`、`disabled=false`、`retry_setup_failed=false`，接口为 `phy0-ap0` / `phy1-ap0`，并加载了 88W8366 AP firmware 5.2.8.17。因此驱动进入 AP 模式；但这**仍不是实际射频收发验收**。默认两个 SSID 均为 `OpenWrt` 且 `encryption=none`（无密码），无线监管域仍是 `00`；这是当前最高优先级安全问题，应先关闭或配置安全后再测试。先前 `iw phy` 的两颗 radio Available Antennas 均 TX 0/RX 0，启动阶段仍报 `RF_ANTENNA` command error `0x2`，需在安全测试后继续查；最近提供的过滤日志未见 NVMEM 错误，但不能以此证明校准完整。
 - `/proc/cmdline` 还携带旧式厂商 `mtdparts`/JFFS2 root 参数，与当前设备树分区及实际 SquashFS/UBI 挂载方式不一致；现有系统已成功启动，先不改环境或重启，保留为待审的 U-Boot/启动参数问题。
 
 ### 当前安全与下一步
 
-用户贴出的 `/proc/cmdline` 含设备序列号、UUID、MAC 与 WPS PIN 等唯一数据，本仓库不保存其值。该 WPS PIN 应视为已泄露：若 WPS 开启，立即在 LuCI 关闭 WPS；不要再次分享未脱敏日志。先确认 LuCI 可达且为简体中文，并设置唯一强 root 密码；管理端只留在 LAN，不要开放到 WAN。无线国家码按设备实际部署地区设置，不要强制 FCC。
+用户贴出的 `/proc/cmdline` 含设备序列号、UUID、MAC 与 WPS PIN 等唯一数据，本仓库不保存其值。该 WPS PIN 应视为已泄露：若 WPS 开启，立即在 LuCI 关闭 WPS；不要再次分享未脱敏日志。最新无线状态还确认两频 AP 目前都以相同的 `OpenWrt` SSID **无加密开放**，且无线国家码为 `00`。请立即从有线 LAN 登录 LuCI：先选设备实际部署地区，然后给两频 AP 配置 WPA2-Personal/PSK（AES/CCMP）长随机密码、关闭 WPS；若暂时不能安全配置，就先在 LuCI 关闭无线。不要继续使用开放 AP。设置唯一强 root 密码，管理端只留在 LAN，不要开放到 WAN。
 
-接下来先只读确认无线是否仅因默认禁用而没有接口，并检查配置/状态（不要贴出 Wi-Fi 密钥或个人 SSID）：
+完成 AP 加密与国家码设置后，再检查配置/状态（不要贴出 Wi-Fi 密钥或个人 SSID）：
 
 ```sh
 uci show wireless | grep -E '=(wifi-device|wifi-iface)|\.disabled=|\.country=|\.channel=|\.band=|\.mode='
@@ -68,6 +68,6 @@ logread | grep -E 'mwl8k|RF_ANTENNA|NVMEM|firmware|cfg80211'
 df -h /overlay /tmp
 ```
 
-如果无线在 LuCI 中已配置且启用但仍无接口/天线为零，先不要反复重载驱动或移植原厂功率表；把脱敏输出发回，继续查 MWL8K/校准路径。若只是默认关闭，再按设备实际地区设置法规域、使用 WPA2/WPA3、关闭 WPS 后逐个测试 2.4/5 GHz AP 与双向收发。
+这些状态已显示 AP 接口及 AP firmware 正常创建，但尚未确认有客户端能关联并传输数据。完成国家码与加密设置后，用一台可信客户端分别测试 2.4/5 GHz：关联成功、取得 LAN DHCP 地址、能访问路由器和互联网；然后在串口检查 `iw dev phy0-ap0 station dump` 与 `iw dev phy1-ap0 station dump`。若无法关联/双向传输，先不要反复重载驱动或移植原厂功率表；提供脱敏 station 状态、错误日志与当前无线配置摘要，继续查 MWL8K/校准路径。
 
 由于 overlay 只有约 6.7 MiB 空闲，暂不盲装包或配置 USB extroot。可以先浏览 LuCI 的软件包列表，但在安装前确认依赖和安装空间；内核模块尤其须匹配此镜像的精确内核 ABI。对于启动参数差异，先留存只读证据并评估恢复方案；**不要刷写、切启动槽、重启验证、写 U-Boot 环境或改分区**，直到确认下一次启动路径及恢复方式。
