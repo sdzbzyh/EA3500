@@ -74,7 +74,7 @@ OOM 日志（启动约 50 秒）进一步表明：`hostapd` 在处理 order-0 �
 
 用户随后刷入 UCI option name 修正版，并上传新串口日志。该次 sysupgrade 写入 kernel2/rootfs2 后成功结束，但新系统连续两次启动均在约 49 秒/39 秒触发 ARM NULL function pointer Oops 并 kernel panic，自动重启，故设备没有成功进入可用系统。启动时 `bond0` 两个成员 eth0/eth1 均已加入；随后 DSA worker 在 `dsa_switch_do_lag_fdb_add()` 通过空函数指针跳转（PC=0），调用链为 `dsa_port_bridge_host_fdb_add` → `dsa_user_switchdev_event_work`。源代码核对确认 v6.12.121 DSA core 无条件调用 `ds->ops->lag_fdb_add()`，但 mv88e6xxx ops 没有实现该回调；此前只加 `port_change_conduit` callback 却开放了 DSA conduit/LAG 路径，属于本项目 patch 的致命缺陷。此前的 LAG 候选因此明确标记为不可启动/禁止再刷；不要继续反复重启或在其上运行 sysupgrade。
 
-已开始准备安全启动候选：保留已能编译的 EA3500 官方 profile、zram/MWL8K 实验和 CPU port 6 DTS 暴露，但从集成构建中撤掉自动 bond、`kmod-bonding` 和 mv88e6xxx conduit patch；在 DSA CPU-LAG FDB add/del 语义得到完整实现并经测试前不启用 CPU bond。该候选完成构建也仍需从已验证的另一启动槽或有回退路径后再恢复设备，不能将当前 panic image 刷到另一槽覆盖现有救援系统。
+安全启动候选 commit `87c6969` / run [#49962095207](https://github.com/sdzbzyh/EA3500/actions/runs/49962095207) 已构建成功：artifact `ea3500-integrated-safe-cpu6-mwl8k-no-lag-87c6969c2d077df2beea287e881562da8aa66e54`，打包大小 25,055,360 bytes，digest `sha256:09b464ab51338af44d6f6f258d1ef848706b40c8af55c0682447f0bc36e14632`。用户已从该最新安全候选启动并报告 uptime 10 min、load average 0.00/0.26/0.30，`/dev/zram0` swap 26,620 KiB、使用 1,596 KiB。所贴输出未显示 Oops/panic 匹配行，但 `ip -br link` 在 BusyBox ip 上不支持，故尚未确认 eth0/eth1/无线接口状态；MWL8K profile 确认行也未在所贴输出中读出。初次启动及短时间运行有正面结果，不等于长稳或无线 profile 验收。CPU-LAG FDB add/del 语义得到完整实现并通过测试前不启用 CPU bond。
 
 ## 之前的本地构建尝试
 
