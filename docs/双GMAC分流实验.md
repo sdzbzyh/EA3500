@@ -21,3 +21,20 @@
 3. `cat /proc/net/dev` 前后对照：单独向 LAN 网关发包主要增加 eth0；在隔离 WAN 主机与路由器 WAN 地址间进行 ARP 测试主要增加 eth1。正常路由下载应是 eth1 RX、eth0 TX；上传相反。后台广播会造成少量其他计数，不能仅看接口 UP。
 4. 两侧主机抓包验证 ARP、DHCP、IPv6 邻居发现和广播不跨 WAN/LAN 泄漏，无重复、MAC 抖动；LAN 互通，WAN 独立，防火墙策略不变。异常立即停止，断开实验网络，重启回原启动路径。
 5. 通过以上检查才运行 `tools/ea3500_bench.py`，同版本同启动方式对照，观察吞吐、延迟、CPU 占用和丢包。RAM 版不能代替最终闪存版性能验收。
+
+## Starting kernel 之前停止：高地址搬运对照
+
+旧串口日志显示 U-Boot 代码区 0x00600000–0x0067fff0，BSS 至 0x006cfb20。23.05.5 成功样本负载 5031718 字节，从 0x8000 搬至 0x4d4726（末端不含），未覆盖代码。若同样的 legacy uImage 负载超过 0x5f8000 字节，且 bootm 按头部执行复制，便会写入 U-Boot 代码区。栈和临时数据也可能更低；这不是保证安全的尺寸。尚无失败样本及完整串口，不能断定根因。仅改变 TFTP 地址不会改变头内目的地址。
+
+本次仅为 split 实验将外层 load/entry 改为 0x01000000，修复头 CRC，保持 ARM zImage、附加 DTB 和数据 CRC 不变。固定 Kirkwood 配置有 AUTO_ZRELADDR；仍需验证旧引导器、解压重定位和 64 MiB 内存余量。`python3 tools/test_ram_image.py` 已验证合成样本和错误拒绝。已有对应的 EA3500 initramfs-uImage 也可用 `python3 firmware/openwrt-25.12/experimental/split/ram_image.py 原文件 ea3500-ram16.uImage` 本地转换。不得用于 NAND、factory、sysupgrade。
+
+仅在已配置隔离 TFTP 网络且有串口恢复能力时逐行执行，检查下载字节、头地址及 CRC，任何不符都停止。不要 saveenv。
+
+```text
+tftpboot 0x02000000 ea3500-ram16.uImage
+iminfo 0x02000000
+setenv bootargs console=ttyS0,115200 root=/dev/ram rw
+bootm 0x02000000
+```
+
+只对新高地址镜像使用以上流程。保持源地址 32 MiB，目的地址及入口 16 MiB；这不是改变 Linux 最终物理内存基址。若仍卡住，请记录从 TFTP 到停止的完整串口，脱敏后分析。旧 split 产物不含此处理。

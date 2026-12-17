@@ -203,7 +203,12 @@ jobs:
           grep -aFq 'EA3500 split: LAN CPU5' "$kernel"
           mkdir lab
           out=openwrt/bin/targets/kirkwood/generic
-          cp "$out"/*ea3500*initramfs* "$out/ea3500-build.config" feed-revisions.txt lab/
+          grep -qx CONFIG_AUTO_ZRELADDR=y "${kernel%/net/dsa/dsa.o}/.config"
+          images=("$out"/*ea3500*initramfs*uImage)
+          test "${#images[@]}" = 1
+          python3 firmware/openwrt-25.12/experimental/split/ram_image.py \
+            "${images[0]}" lab/ea3500-ram16.uImage | tee lab/layout.txt
+          cp "$out/ea3500-build.config" feed-revisions.txt lab/
           cd lab
           echo '仅限串口/TFTP 内存启动，禁止刷写。LAN CPU5，WAN CPU6，未验证隔离性。' > README.txt
           sha256sum * > SHA256SUMS
