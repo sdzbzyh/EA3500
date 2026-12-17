@@ -162,8 +162,8 @@ def main() -> int:
                 f"opt-in MWL8K workflow missing ordered patch {marker!r}")
     integrated_workflow = INTEGRATED_WORKFLOW.read_text(encoding="utf-8")
     for marker in ["ea3500-dual-cpu.patch",
-                   "204-mwl8k-cap-derived-antennas.patch",
-                   "205-mwl8k-ea3500-2tx-profile.patch",
+                   "package/kernel/mac80211/patches/mwl/951-mwl8k-cap-derived-antennas.patch",
+                   "package/kernel/mac80211/patches/mwl/952-mwl8k-ea3500-2tx-profile.patch",
                    "CONFIG_PACKAGE_zram-swap", "CONFIG_PACKAGE_luci",
                    "INTEGRATED-EXPERIMENT-CONTENTS.txt", "do not create a",
                    "DSA LAG FDB", "20 * 1024 * 1024"]:
@@ -171,6 +171,7 @@ def main() -> int:
                 f"safe integrated workflow missing {marker!r}")
     for unsafe_marker in ["ea3500-dual-cpu.config.fragment",
                           "mv88e6xxx-ea3500-cpu-lag-conduit.patch",
+                          "target/linux/kirkwood/patches-6.12/204-mwl8k-cap-derived-antennas.patch",
                           "experimental/files/etc/uci-defaults/95-ea3500-cpu-bond",
                           "CONFIG_PACKAGE_kmod-bonding=y\" >> .config",
                           "balance-xor", "eth0+eth1"]:

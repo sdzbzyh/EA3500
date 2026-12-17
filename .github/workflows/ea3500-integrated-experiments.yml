@@ -81,13 +81,16 @@ jobs:
             < "$GITHUB_WORKSPACE/firmware/openwrt-25.12/experimental/ea3500-dual-cpu.patch"
           patch --batch --fuzz=0 -p1 \
             < "$GITHUB_WORKSPACE/firmware/openwrt-25.12/experimental/ea3500-dual-cpu.patch"
-          mkdir -p target/linux/kirkwood/patches-6.12
+          # mwl8k is built from OpenWrt's mac80211 backports package, not the
+          # target Linux source tree. Apply the experiment in that package's
+          # patch queue so the module actually compiled into the image changes.
+          mkdir -p package/kernel/mac80211/patches/mwl
           cp "$GITHUB_WORKSPACE/firmware/openwrt-25.12/experimental/mwl8k-cap-derived-antennas.patch" \
-            target/linux/kirkwood/patches-6.12/204-mwl8k-cap-derived-antennas.patch
+            package/kernel/mac80211/patches/mwl/951-mwl8k-cap-derived-antennas.patch
           cp "$GITHUB_WORKSPACE/firmware/openwrt-25.12/experimental/mwl8k-ea3500-2tx-profile.patch" \
-            target/linux/kirkwood/patches-6.12/205-mwl8k-ea3500-2tx-profile.patch
-          grep -q 'available_antennas_rx' target/linux/kirkwood/patches-6.12/204-mwl8k-cap-derived-antennas.patch
-          grep -q 'MWL8K_EA3500_2GHZ_TX_MASK' target/linux/kirkwood/patches-6.12/205-mwl8k-ea3500-2tx-profile.patch
+            package/kernel/mac80211/patches/mwl/952-mwl8k-ea3500-2tx-profile.patch
+          grep -q 'available_antennas_rx' package/kernel/mac80211/patches/mwl/951-mwl8k-cap-derived-antennas.patch
+          grep -q 'MWL8K_EA3500_2GHZ_TX_MASK' package/kernel/mac80211/patches/mwl/952-mwl8k-ea3500-2tx-profile.patch
 
       - name: Add first-boot defaults and configure integrated profile
         working-directory: openwrt

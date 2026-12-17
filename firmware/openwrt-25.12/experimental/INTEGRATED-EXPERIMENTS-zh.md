@@ -4,7 +4,7 @@
 
 最新自动 bond 镜像虽构建通过，但实机在两个 CPU 端口都加入 bond 后，DSA worker 于 `dsa_switch_do_lag_fdb_add()` 对空的 `mv88e6xxx_switch_ops->lag_fdb_add` 函数指针调用，造成 NULL PC 的 ARM kernel panic 和启动循环。Linux v6.12.121 的 mv88e6xxx driver 只有 LAG join/leave trunk callbacks，没有 LAG FDB add/del 实现；先前 conduit callback 并不足以支持完整 CPU-port LAG。自动 bond 与 conduit patch 已从集成/安全候选中移除。**不要刷写/再次启动 run #49819002173 或此前自动 bond artifacts，也不要在当前 LAG 代码上测试流量。**
 
-安全候选只保留 port 6 DTS 与其余功能，不建立 bond；即使 build 成功也未实机验证。CPU LAG 保持阻断，需实现 FDB 回调语义、覆盖错误路径并在可恢复设备上先通过启动验收后再恢复。
+安全候选只保留 port 6 DTS 与其余功能，不建立 bond。首次 no-LAG run #499620 虽成功启动，但用户日志显示 stock `mwl8k` 文案 `failed to set # of RX/TX antennas`；代码审计发现 workflow 曾把两份 MWL8K patch 放在 target-kernel patch queue，而 `mwl8k` 实际由 mac80211 backports v6.18.67 构建，因此该 artifact 并未包含无线改动。workflow 已修正 patch 队列位置为 `package/kernel/mac80211/patches/mwl/951-...` / `952-...`，并对 backports 对应 v6.18.67 源文件 apply-check；修正版构建/实机验收仍待完成。CPU LAG 保持阻断，需实现 FDB 回调语义、覆盖错误路径并在可恢复设备上先通过启动验收后再恢复。
 
 ## 目标
 
