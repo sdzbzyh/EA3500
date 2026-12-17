@@ -104,6 +104,12 @@ jobs:
           ! find files/etc/uci-defaults -name '95-ea3500-cpu-bond' -print -quit | grep -q .
           ! grep -q '^CONFIG_PACKAGE_kmod-bonding=y$' .config
           cp -a "$GITHUB_WORKSPACE/firmware/openwrt-25.12/performance/." files/
+          # 在生成无线配置前识别全新安装，保留升级带来的全部无线配置。
+          boot=package/base-files/files/etc/init.d/boot
+          grep -Fq '/sbin/wifi config' "$boot"
+          sed -i '/\/sbin\/wifi config/i\    [ -s /etc/config/wireless ] || touch /tmp/ea3500-new-wireless' "$boot"
+          sh -n "$boot"
+          sh -n files/etc/uci-defaults/97-ea3500-wifi
           echo CONFIG_PACKAGE_kmod-nft-offload=y >> .config
           make defconfig
           grep -qx CONFIG_PACKAGE_kmod-nft-offload=y .config

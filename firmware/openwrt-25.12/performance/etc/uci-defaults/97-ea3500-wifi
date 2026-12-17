@@ -1,0 +1,35 @@
+#!/bin/sh
+# 仅对本次启动新生成的无线配置设置双频加密 AP。
+[ -f /tmp/ea3500-new-wireless ] || exit 0
+[ "$(cat /tmp/sysinfo/board_name)" = linksys,ea3500 ] || exit 0
+/sbin/wifi config || exit 1
+get() { uci -q get "wireless.$1.$2"; }
+for n in 0 1; do
+	iface=default_radio$n
+	[ "$(get "$iface" device)" = "radio$n" ] &&
+	[ "$(get "$iface" mode)" = ap ] &&
+	[ "$(get "$iface" ssid)" = OpenWrt ] &&
+	[ "$(get "$iface" encryption)" = none ] &&
+	[ "$(get "$iface" disabled)" = 1 ] || exit 0
+done
+b0=$(get radio0 band)
+b1=$(get radio1 band)
+case "$b0:$b1" in 2g:5g|5g:2g) ;; *) exit 0 ;; esac
+key=$(tr -d '-' < /proc/sys/kernel/random/uuid) || exit 1
+[ "${#key}" = 32 ] || exit 1
+case "$key" in *[!0-9a-f]*) exit 1 ;; esac
+# 先完整写入两组密钥，最后才启用接口；失败时撤回暂存变更。
+configure() {
+	for n in 0 1; do
+		band=$(get "radio$n" band)
+		iface=wireless.default_radio$n
+		uci set "$iface.ssid=EA3500-$band" &&
+		uci set "$iface.encryption=psk2" &&
+		uci set "$iface.key=$key" || return 1
+	done
+	uci set wireless.default_radio0.disabled=0 &&
+	uci set wireless.default_radio1.disabled=0 &&
+	uci commit wireless
+}
+configure || { uci revert wireless; exit 1; }
+exit 0
