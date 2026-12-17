@@ -155,6 +155,8 @@ jobs:
           test -s "$module"
           grep -aFq 'Firmware antenna masks' "$module"
           grep -aFq 'EA3500 2.4 GHz profile' "$module"
+          grep -aFq 'EA3500 active firmware' "$module"
+          grep -aFq 'EA3500 RF action=' "$module"
           out=bin/targets/kirkwood/generic
           test -s "$out"/*ea3500*sysupgrade.bin
           cp .config "$out/ea3500-build.config"

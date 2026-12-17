@@ -1,6 +1,27 @@
 --- a/drivers/net/wireless/marvell/mwl8k.c
 +++ b/drivers/net/wireless/marvell/mwl8k.c
-@@ -2397,0 +2398,34 @@
+@@ -30,7 +30,8 @@
+ #define MWL8K_VERSION	"0.13"
+ 
+ /* Module parameters */
+-static bool ap_mode_default;
++/* EA3500: probe the AP image first; keep the upstream STA fallback. */
++static bool ap_mode_default = true;
+ module_param(ap_mode_default, bool, 0);
+ MODULE_PARM_DESC(ap_mode_default,
+ 		 "Set to 1 to make ap mode the default instead of sta mode");
+@@ -237,6 +238,7 @@
+ 	u8 hw_rev;
+ 	u32 fw_rev;
+ 	u32 caps;
++	u32 active_fw_caps;
+ 
+ 	/*
+ 	 * Running count of TX packets in flight, to avoid
+@@ -2395,6 +2397,40 @@
+ #define MWL8K_CAP_5GHZ			0x00000004
+ #define MWL8K_CAP_2GHZ4			0x00000001
+ 
 +#define MWL8K_EA3500_PCI_DEVICE_1	0x2a41
 +#define MWL8K_EA3500_PCI_DEVICE_2	0x2a42
 +#define MWL8K_EA3500_2GHZ_RX_MASK	0x7
@@ -35,58 +56,101 @@
 +			MWL8K_EA3500_2GHZ_TX_MASK;
 +}
 +
-@@ -2463,0 +2498,2 @@
-+		u32 caps_24 = caps;
-+
-@@ -2465,2 +2501,23 @@
+ static void
+ mwl8k_set_ht_caps(struct ieee80211_hw *hw,
+ 		  struct ieee80211_supported_band *band, u32 cap)
+@@ -2449,6 +2485,10 @@
+ {
+ 	struct mwl8k_priv *priv = hw->priv;
+ 
++	/* Keep registered wiphy capabilities stable across firmware reloads. */
++	priv->active_fw_caps = caps;
++	wiphy_info(hw->wiphy, "EA3500 active firmware %s caps %#x registered %#x\n",
++		   priv->ap_fw ? "AP" : "STA", caps, priv->caps);
+ 	if (priv->caps)
+ 		return;
+ 
+@@ -2462,8 +2502,18 @@
+ 
+ 	if ((caps & MWL8K_CAP_2GHZ4) || !(caps & MWL8K_CAP_BAND_MASK)) {
+ 		mwl8k_setup_2ghz_band(hw);
 -		if (caps & MWL8K_CAP_MIMO)
 -			mwl8k_set_ht_caps(hw, &priv->band_24, caps);
 +		if (caps & MWL8K_CAP_MIMO) {
-+			if (mwl8k_is_ea3500_2ghz_radio(priv, caps)) {
-+				/* OEM rxantenna 3 means three RX chains, not mask 0x3. */
-+				if (mwl8k_ea3500_2ghz_profile_has_chains(priv, caps)) {
-+					caps_24 &= ~(MWL8K_CAP_RX_ANTENNA_MASK |
-+						 MWL8K_CAP_TX_ANTENNA_MASK);
-+					caps_24 |= MWL8K_EA3500_2GHZ_RX_MASK <<
-+						   MWL8K_CAP_RX_ANTENNA_SHIFT;
-+					caps_24 |= MWL8K_EA3500_2GHZ_TX_MASK <<
-+						   MWL8K_CAP_TX_ANTENNA_SHIFT;
-+					wiphy_info(hw->wiphy,
-+						   "EA3500 2.4 GHz profile: RX %#x TX %#x TX2 mode %#x\n",
-+						   MWL8K_EA3500_2GHZ_RX_MASK,
-+						   MWL8K_EA3500_2GHZ_TX_MASK,
-+						   MWL8K_EA3500_2GHZ_TX2_MODE);
-+				} else {
-+					wiphy_warn(hw->wiphy,
-+						   "EA3500 2.4 GHz profile lacks required firmware antenna capabilities; "
-+						   "using firmware-reported streams\n");
-+				}
++			u32 ht = caps;
++
++			if (mwl8k_ea3500_2ghz_profile_has_chains(priv, caps)) {
++				ht &= ~MWL8K_CAP_TX_ANTENNA_MASK;
++				ht |= MWL8K_EA3500_2GHZ_TX_MASK << MWL8K_CAP_TX_ANTENNA_SHIFT;
++			} else if (mwl8k_is_ea3500_2ghz_radio(priv, caps)) {
++				wiphy_info(hw->wiphy, "EA3500 %s: using firmware-reported streams\n",
++					   priv->ap_fw ? "AP without required chains" : "STA");
 +			}
-+			mwl8k_set_ht_caps(hw, &priv->band_24, caps_24);
++			mwl8k_set_ht_caps(hw, &priv->band_24, ht);
 +		}
-@@ -2953,0 +3011 @@
+ 	}
+ 
+ 	if (caps & MWL8K_CAP_5GHZ) {
+@@ -2951,6 +3001,7 @@
+ 
+ #define MWL8K_RF_ANTENNA_RX		1
+ #define MWL8K_RF_ANTENNA_TX		2
 +#define MWL8K_RF_ANTENNA_TX2		3
-@@ -4992,0 +5051,7 @@
-+		/* Re-apply the per-channel OEM TX2 selection after channel changes. */
-+		if (mwl8k_ea3500_2ghz_profile_has_chains(priv, priv->caps) &&
+ 
+ static int
+ mwl8k_cmd_rf_antenna(struct ieee80211_hw *hw, int antenna, int mask)
+@@ -2968,6 +3019,8 @@
+ 	cmd->mode = cpu_to_le16(mask);
+ 
+ 	rc = mwl8k_post_cmd(hw, &cmd->header);
++	wiphy_info(hw->wiphy, "EA3500 RF action=%d mode=%#x rc=%d\n",
++		   antenna, mask, rc);
+ 	kfree(cmd);
+ 
+ 	return rc;
+@@ -5065,7 +5118,11 @@
+ 				goto out;
+ 		}
+ 
+-
++		if ((changed & IEEE80211_CONF_CHANGE_CHANNEL) &&
++		    mwl8k_ea3500_2ghz_profile_has_chains(priv, priv->active_fw_caps) &&
 +		    mwl8k_cmd_rf_antenna(hw, MWL8K_RF_ANTENNA_TX2,
 +					 MWL8K_EA3500_2GHZ_TX2_MODE))
-+			wiphy_warn(hw->wiphy,
-+				   "failed to re-apply EA3500 2.4 GHz TX2 mode %#x",
-+				   MWL8K_EA3500_2GHZ_TX2_MODE);
-@@ -6002,0 +6068,5 @@
-+	/* Apply the OEM 2TX/3RX profile only when all selected chains exist. */
-+	if (mwl8k_ea3500_2ghz_profile_has_chains(priv, priv->caps)) {
++			wiphy_warn(hw->wiphy, "failed to re-apply EA3500 TX2\n");
+ 	} else {
+ 		rc = mwl8k_cmd_rf_tx_power(hw, conf->power_level);
+ 		if (rc)
+@@ -6059,12 +6116,19 @@
+ 	}
+ 
+ 	/* Configure only the antenna chains reported by this firmware. */
+-	rx_antenna_mask = (priv->caps & MWL8K_CAP_RX_ANTENNA_MASK) >>
++	rx_antenna_mask = (priv->active_fw_caps & MWL8K_CAP_RX_ANTENNA_MASK) >>
+ 			  MWL8K_CAP_RX_ANTENNA_SHIFT;
+-	tx_antenna_mask = (priv->caps & MWL8K_CAP_TX_ANTENNA_MASK) >>
++	tx_antenna_mask = (priv->active_fw_caps & MWL8K_CAP_TX_ANTENNA_MASK) >>
+ 			  MWL8K_CAP_TX_ANTENNA_SHIFT;
+ 	wiphy_info(hw->wiphy, "Firmware antenna masks: RX %#x TX %#x\n",
+ 		   rx_antenna_mask, tx_antenna_mask);
++
++	if (mwl8k_ea3500_2ghz_profile_has_chains(priv, priv->active_fw_caps)) {
 +		rx_antenna_mask = MWL8K_EA3500_2GHZ_RX_MASK;
 +		tx_antenna_mask = MWL8K_EA3500_2GHZ_TX_MASK;
++		wiphy_info(hw->wiphy, "EA3500 2.4 GHz profile: RX %#x TX %#x\n",
++			   rx_antenna_mask, tx_antenna_mask);
 +	}
-@@ -6026,0 +6097,9 @@
-+
-+	if (mwl8k_ea3500_2ghz_profile_has_chains(priv, priv->caps)) {
-+		rc = mwl8k_cmd_rf_antenna(hw, MWL8K_RF_ANTENNA_TX2,
-+					  MWL8K_EA3500_2GHZ_TX2_MODE);
-+		if (rc)
-+			wiphy_warn(hw->wiphy,
-+				   "failed to set EA3500 2.4 GHz TX2 mode %#x",
-+				   MWL8K_EA3500_2GHZ_TX2_MODE);
-+	}
+ 
+ 	if (rx_antenna_mask) {
+ 		rc = mwl8k_cmd_rf_antenna(hw, MWL8K_RF_ANTENNA_RX,
+@@ -6088,6 +6152,10 @@
+ 			   "firmware reports no TX antenna capability; skipping configuration");
+ 	}
+ 
++	if (mwl8k_ea3500_2ghz_profile_has_chains(priv, priv->active_fw_caps) &&
++	    mwl8k_cmd_rf_antenna(hw, MWL8K_RF_ANTENNA_TX2,
++				 MWL8K_EA3500_2GHZ_TX2_MODE))
++		wiphy_warn(hw->wiphy, "failed to set EA3500 TX2\n");
+ 
+ 	/* Disable interrupts */
+ 	iowrite32(0, priv->regs + MWL8K_HIU_A2H_INTERRUPT_MASK);

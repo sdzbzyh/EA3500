@@ -230,12 +230,22 @@ def main() -> int:
             shutil.copy2(args.mwl8k_source, target)
             for patch_text in (mwl8k_patch, ea3500_patch):
                 result = subprocess.run(
-                    ["patch", "--batch", "-p1", "-d", str(tree)],
+                    ["patch", "--batch", "--fuzz=0", "-p1", "-d", str(tree)],
                     input=patch_text, text=True, capture_output=True, check=False,
                 )
                 if result.returncode:
                     raise AssertionError("ordered MWL8K patch apply failed:\\n" +
                                          result.stdout + result.stderr)
+            source = target.read_text()
+            require(source.index("priv->active_fw_caps = caps;") < source.index("if (priv->caps)"),
+                    "active capabilities must refresh before the registration guard")
+            for start, end, marker in [
+                ("mwl8k_cmd_rf_antenna(struct", "CMD_SET_BEACON.", "EA3500 RF action="),
+                ("static int mwl8k_config(", "mwl8k_fw_unlock(hw);", "failed to re-apply EA3500"),
+                ("/* Configure only the antenna chains", "/* Disable interrupts */", "failed to set EA3500"),
+            ]:
+                block = source.split(start, 1)[1].split(end, 1)[0]
+                require(marker in block, f"misplaced driver code: {marker}")
         print("PASS: capability and EA3500 2.4 GHz profile patches apply in order")
     else:
         print("SKIP: MWL8K patch dry-run (pass --mwl8k-source PATH to run it)")
