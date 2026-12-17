@@ -72,7 +72,9 @@ OOM 日志（启动约 50 秒）进一步表明：`hostapd` 在处理 order-0 �
 
 升级后两次启动都加载 Linux 6.12.121、zram 26,620 KiB，bonding 驱动均创建了 `bond0`，但 `/proc/net/bonding/bond0` 两次都报告 `round-robin`、MII down，且无 slave interface 条目；这不是可用的双 CPU bond。关闭网络期间内核又报告尝试移除 `-eth0` / `-eth1` 无效。实机日志反证了上一版首启配置的正确性：netifd UCI bonding 使用 `policy` 和 `monitor_interval`，上一版却写成内核 sysfs 名 `mode` 与 `miimon`，所以实际落回默认 round-robin、轮询为 0。已修正首启脚本及 workflow/test 校验为 `policy='balance-xor'` 和 `monitor_interval='100'`，需重建并安全评估后再刷；成员没有出现在运行时状态，原因尚不能仅凭这份日志定论，下一版必须先验收 `Slave Interface`、MII 状态及 DSA LAG 日志，未通过前不做 failover/吞吐测试。
 
-日志中的第二次手动重启后，两块 AP firmware 可启动，zram 有使用；未找到 EA3500 2.4 GHz profile/TX2 确认行，所以无线 profile 和客户端性能仍未验收。
+用户随后刷入 UCI option name 修正版，并上传新串口日志。该次 sysupgrade 写入 kernel2/rootfs2 后成功结束，但新系统连续两次启动均在约 49 秒/39 秒触发 ARM NULL function pointer Oops 并 kernel panic，自动重启，故设备没有成功进入可用系统。启动时 `bond0` 两个成员 eth0/eth1 均已加入；随后 DSA worker 在 `dsa_switch_do_lag_fdb_add()` 通过空函数指针跳转（PC=0），调用链为 `dsa_port_bridge_host_fdb_add` → `dsa_user_switchdev_event_work`。源代码核对确认 v6.12.121 DSA core 无条件调用 `ds->ops->lag_fdb_add()`，但 mv88e6xxx ops 没有实现该回调；此前只加 `port_change_conduit` callback 却开放了 DSA conduit/LAG 路径，属于本项目 patch 的致命缺陷。此前的 LAG 候选因此明确标记为不可启动/禁止再刷；不要继续反复重启或在其上运行 sysupgrade。
+
+已开始准备安全启动候选：保留已能编译的 EA3500 官方 profile、zram/MWL8K 实验和 CPU port 6 DTS 暴露，但从集成构建中撤掉自动 bond、`kmod-bonding` 和 mv88e6xxx conduit patch；在 DSA CPU-LAG FDB add/del 语义得到完整实现并经测试前不启用 CPU bond。该候选完成构建也仍需从已验证的另一启动槽或有回退路径后再恢复设备，不能将当前 panic image 刷到另一槽覆盖现有救援系统。
 
 ## 之前的本地构建尝试
 

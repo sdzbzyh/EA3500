@@ -161,16 +161,21 @@ def main() -> int:
         require(marker in experiment_workflow,
                 f"opt-in MWL8K workflow missing ordered patch {marker!r}")
     integrated_workflow = INTEGRATED_WORKFLOW.read_text(encoding="utf-8")
-    for marker in ["ea3500-dual-cpu.patch", "ea3500-dual-cpu.config.fragment",
+    for marker in ["ea3500-dual-cpu.patch",
                    "204-mwl8k-cap-derived-antennas.patch",
                    "205-mwl8k-ea3500-2tx-profile.patch",
-                   "CONFIG_PACKAGE_kmod-bonding", "CONFIG_PACKAGE_zram-swap",
-                   "CONFIG_PACKAGE_luci", "INTEGRATED-EXPERIMENT-CONTENTS.txt",
-                   "206-mv88e6xxx-ea3500-cpu-lag-conduit.patch",
-                   "95-ea3500-cpu-bond", "balance-xor", "eth0+eth1",
-                   "20 * 1024 * 1024"]:
+                   "CONFIG_PACKAGE_zram-swap", "CONFIG_PACKAGE_luci",
+                   "INTEGRATED-EXPERIMENT-CONTENTS.txt", "do not create a",
+                   "DSA LAG FDB", "20 * 1024 * 1024"]:
         require(marker in integrated_workflow,
-                f"integrated experiment workflow missing {marker!r}")
+                f"safe integrated workflow missing {marker!r}")
+    for unsafe_marker in ["ea3500-dual-cpu.config.fragment",
+                          "mv88e6xxx-ea3500-cpu-lag-conduit.patch",
+                          "experimental/files/etc/uci-defaults/95-ea3500-cpu-bond",
+                          "CONFIG_PACKAGE_kmod-bonding=y\" >> .config",
+                          "balance-xor", "eth0+eth1"]:
+        require(unsafe_marker not in integrated_workflow,
+                f"boot-looping CPU-LAG experiment leaked into safe build: {unsafe_marker!r}")
     require("cp \"$GITHUB_WORKSPACE/firmware/openwrt-25.12/experimental/ap8x.ko\"" not in integrated_workflow,
             "legacy OEM ap8x.ko must not be injected into the Linux 6.12 image")
     require(CPU_BOND_DEFAULT.is_file() and CPU_BOND_DEFAULT.stat().st_mode & 0o111,
