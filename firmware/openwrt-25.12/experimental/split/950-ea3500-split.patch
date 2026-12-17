@@ -1,0 +1,73 @@
+--- a/net/dsa/dsa.c
++++ b/net/dsa/dsa.c
+@@ -419,6 +419,34 @@
+  * using the first CPU port in the switch tree if the port does not have a CPU
+  * port local to this switch.
+  */
++/* EA3500 only: bind before switch setup, not via a runtime LAG. */
++static void ea3500_assign_cpu_ports(struct dsa_switch *ds)
++{
++	struct dsa_port *lan, *wan, *dp;
++	int i;
++
++	if (ds->num_ports != 7)
++		return;
++	lan = dsa_to_port(ds, 5);
++	wan = dsa_to_port(ds, 6);
++	if (!lan || !wan || !dsa_port_is_cpu(lan) || !dsa_port_is_cpu(wan) ||
++	    !lan->conduit || !wan->conduit || lan->conduit == wan->conduit)
++		return;
++
++	for (i = 0; i <= 4; i++) {
++		dp = dsa_to_port(ds, i);
++		if (!dp || !dsa_port_is_user(dp))
++			return;
++	}
++
++	for (i = 0; i <= 4; i++) {
++		dp = dsa_to_port(ds, i);
++		dp->cpu_dp = i == 4 ? wan : lan;
++	}
++	dev_info(ds->dev, "EA3500 split: LAN CPU5/%s WAN CPU6/%s\n",
++		 lan->conduit->name, wan->conduit->name);
++}
++
+ static int dsa_tree_setup_cpu_ports(struct dsa_switch_tree *dst)
+ {
+ 	struct dsa_port *preferred_cpu_dp, *cpu_dp, *dp;
+@@ -440,6 +468,12 @@
+ 			if (dsa_port_is_user(dp) || dsa_port_is_dsa(dp))
+ 				dp->cpu_dp = cpu_dp;
+ 		}
++	}
++
++	if (of_machine_is_compatible("linksys,ea3500")) {
++		list_for_each_entry(dp, &dst->ports, list)
++			if (dp->index == 4 && dsa_port_is_user(dp))
++				ea3500_assign_cpu_ports(dp->ds);
+ 	}
+ 
+ 	return dsa_tree_setup_default_cpu(dst);
+--- a/drivers/net/dsa/mv88e6xxx/chip.c
++++ b/drivers/net/dsa/mv88e6xxx/chip.c
+@@ -1590,6 +1590,20 @@
+ 	/* Frames from DSA links and CPU ports can egress any local port */
+ 	if (dp->type == DSA_PORT_TYPE_CPU || dp->type == DSA_PORT_TYPE_DSA)
+ 		return mv88e6xxx_port_mask(chip);
++
++	/* Only the local EA3500 physical ingress map. Do not rewrite PVT
++	 * virtual bridge entries or expose bridged broadcasts to both CPUs.
++	 */
++	if (dev == ds->index && dsa_port_is_user(dp) && dp->cpu_dp &&
++	    chip->info->prod_num == MV88E6XXX_PORT_SWITCH_ID_PROD_6171 &&
++	    of_machine_is_compatible("linksys,ea3500")) {
++		pvlan = BIT(dsa_upstream_port(ds, port));
++		dsa_switch_for_each_port(other_dp, ds)
++			if (dsa_port_is_user(other_dp) &&
++			    dsa_port_bridge_same(dp, other_dp))
++				pvlan |= BIT(other_dp->index);
++		return pvlan;
++	}
+ 
+ 	pvlan = 0;
+ 

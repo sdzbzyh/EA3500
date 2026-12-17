@@ -1,0 +1,15 @@
+name: EA3500 isolated dual GMAC lab (RAM only)
+on:
+  push:
+    branches: [arena/3a69045c-ea3500]
+    paths:
+      - .github/workflows/ea3500-split.yml
+      - firmware/openwrt-25.12/experimental/split/**
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lab:
+    uses: ./.github/workflows/ea3500-integrated-experiments.yml
+    with:
+      split: true

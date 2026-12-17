@@ -1,0 +1,23 @@
+# EA3500 双 GMAC 静态分流实验（仅 RAM）
+
+2026-12-17，基于 `2686f65`。常规 integrated 构建不安装分流补丁；独立 ea3500-split 工作流复用同一套无线、软件流表和 DTS 配置，只上传 initramfs、配置、版本及摘要，禁止当作 sysupgrade 或 factory 镜像。实验的目标是分离 WAN/LAN 数据路径，不是加速单核 CPU，也不宣称实现硬件 NAT。
+
+## 为什么只打开 eth1 不够
+
+根据固定 OpenWrt DTS，端口 0–3 为 ethernet1–4，4 为 internet，5 接 eth0；已有实验 DTS 增加 6 接 eth1。对照 Linux v6.12.121：
+
+- [net/dsa/dsa.c](https://github.com/gregkh/linux/blob/v6.12.121/net/dsa/dsa.c) 的 dsa_tree_setup_cpu_ports 优先选择首个本地 CPU 口。补丁在交换芯片 setup 之前、默认分配之后，检查 EA3500、7 口、两个不同 conduit、五个用户口，完整匹配才将 0–3 指向 5、4 指向 6。不是动态重绑，没有 bond 或 LAG 回调。
+- [chip.c](https://github.com/gregkh/linux/blob/v6.12.121/drivers/net/dsa/mv88e6xxx/chip.c) 的 mv88e6xxx_port_vlan 原先让独立端口使用整个交换机的上联，桥端口允许所有 CPU 口。针对本板 88E6171 本地物理用户入口，改为该端口自己的 CPU 口加同桥用户口。保留去除自身位的逻辑，不改虚拟桥 PVT、全局管理帧目的、镜像、标签、FDB 或 VTU。不能由此证明所有特殊帧会按相同路径转发。只测试四 LAN 同桥、WAN 独立的默认拓扑，不将 WAN 加进 LAN 桥。
+- [dsa.h](https://github.com/gregkh/linux/blob/v6.12.121/include/net/dsa.h) 中 dsa_upstream_port 读取每端口 cpu_dp；dsa_switch_upstream_port 取第一个可用口，不能替代前者。88E6171 存在全局 CPU 目的设置，不能视为两个完全独立的交换机。需实测控制帧、广播、未知单播、重复收包及源 MAC 学习。
+
+## 离线复现
+
+将上述 Linux 源码的 dsa.c 和 chip.c 保存到临时目录，运行 `python3 tools/test_ea3500_split.py /tmp/dsa.c /tmp/chip.c`。输入 SHA256 分别为 `4dfae0925e6023dcdb5e1104f1bf70cb1f845f5030a42920f79b221334a30a62`、`c26287211a77ac92abe6785e0245ae908fe86e99fc3dc3676bf101fbf93e5a95`。零模糊应用补丁，抽取赋值和掩码 C 逻辑并用主机 cc 编译，独立口、四 LAN 同桥、两个桥、重复 conduit、缺失用户口测试通过。模型不覆盖 Linux 启动顺序、板型判断、真实寄存器及网络流量。
+
+## 实机验收顺序
+
+1. 必须具备串口和已验证的 TFTP 内存启动路径。隔离实验网络，WAN 不接运营商，使用两台外部主机，不改环境、不写 NAND。先校验 SHA256SUMS。若无可靠恢复手段，跳过实验。64 MiB 下 initramfs 的内存压力不同于闪存启动。
+2. 串口观察 `dmesg | grep -E 'EA3500 split|eth[01]|88E6171|Oops|panic|oom'`，应出现 `EA3500 split: LAN CPU5/eth0 WAN CPU6/eth1`。`ip link show` 检查 internet 的下层接口和 LAN 口。没有标识、链路不符、OOM 或回溯都停止。
+3. `cat /proc/net/dev` 前后对照：单独向 LAN 网关发包主要增加 eth0；在隔离 WAN 主机与路由器 WAN 地址间进行 ARP 测试主要增加 eth1。正常路由下载应是 eth1 RX、eth0 TX；上传相反。后台广播会造成少量其他计数，不能仅看接口 UP。
+4. 两侧主机抓包验证 ARP、DHCP、IPv6 邻居发现和广播不跨 WAN/LAN 泄漏，无重复、MAC 抖动；LAN 互通，WAN 独立，防火墙策略不变。异常立即停止，断开实验网络，重启回原启动路径。
+5. 通过以上检查才运行 `tools/ea3500_bench.py`，同版本同启动方式对照，观察吞吐、延迟、CPU 占用和丢包。RAM 版不能代替最终闪存版性能验收。

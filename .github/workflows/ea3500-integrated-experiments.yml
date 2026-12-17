@@ -5,7 +5,6 @@ on:
     branches:
       - arena/3a69045c-ea3500
     paths:
-      - .github/workflows/ea3500-integrated-experiments.yml
       - firmware/openwrt-25.12/ea3500.config.seed
       - firmware/openwrt-25.12/feeds.lock
       - firmware/openwrt-25.12/files/**
@@ -14,12 +13,17 @@ on:
       - firmware/openwrt-25.12/experimental/mwl8k-cap-derived-antennas.patch
       - firmware/openwrt-25.12/experimental/mwl8k-ea3500-2tx-profile.patch
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      split:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ea3500-integrated-experiments-${{ github.ref }}
+  group: ea3500-${{ inputs.split && 'split-lab' || 'integrated-experiments' }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -42,6 +46,7 @@ jobs:
             firmware/openwrt-25.12/experimental/ea3500-dual-cpu.patch
             firmware/openwrt-25.12/experimental/mwl8k-cap-derived-antennas.patch
             firmware/openwrt-25.12/experimental/mwl8k-ea3500-2tx-profile.patch
+            firmware/openwrt-25.12/experimental/split
           sparse-checkout-cone-mode: false
 
       - name: Install OpenWrt host dependencies
@@ -94,6 +99,13 @@ jobs:
           grep -q 'available_antennas_rx' package/kernel/mac80211/patches/mwl/951-mwl8k-cap-derived-antennas.patch
           grep -q 'MWL8K_EA3500_2GHZ_TX_MASK' package/kernel/mac80211/patches/mwl/952-mwl8k-ea3500-2tx-profile.patch
 
+      - name: Install isolated EA3500 static dual-GMAC experiment
+        if: inputs.split
+        working-directory: openwrt
+        run: |
+          install -Dm644 "$GITHUB_WORKSPACE/firmware/openwrt-25.12/experimental/split/950-ea3500-split.patch" \
+            target/linux/kirkwood/patches-6.12/950-ea3500-split.patch
+
       - name: Add first-boot defaults and configure integrated profile
         working-directory: openwrt
         run: |
@@ -111,6 +123,9 @@ jobs:
           sh -n "$boot"
           sh -n files/etc/uci-defaults/97-ea3500-wifi
           echo CONFIG_PACKAGE_kmod-nft-offload=y >> .config
+          if [[ "${{ inputs.split }}" == true ]]; then
+            echo CONFIG_TARGET_ROOTFS_INITRAMFS=y >> .config
+          fi
           make defconfig
           grep -qx CONFIG_PACKAGE_kmod-nft-offload=y .config
           for symbol in \
@@ -180,7 +195,30 @@ jobs:
             for image in "${images[@]}"; do sha256sum "${image##*/}"; done
           ) > "$GITHUB_WORKSPACE/ea3500-integrated-images.sha256"
 
+      - name: Stage only the RAM image for the dual-GMAC lab
+        if: inputs.split
+        run: |
+          set -euo pipefail
+          kernel=$(find openwrt/build_dir -path '*/linux-6.12.*/net/dsa/dsa.o' -print -quit)
+          grep -aFq 'EA3500 split: LAN CPU5' "$kernel"
+          mkdir lab
+          out=openwrt/bin/targets/kirkwood/generic
+          cp "$out"/*ea3500*initramfs* "$out/ea3500-build.config" feed-revisions.txt lab/
+          cd lab
+          echo '仅限串口/TFTP 内存启动，禁止刷写。LAN CPU5，WAN CPU6，未验证隔离性。' > README.txt
+          sha256sum * > SHA256SUMS
+
+      - name: Upload dual-GMAC RAM experiment only
+        if: inputs.split
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ea3500-split-RAM-ONLY-${{ github.sha }}
+          path: lab/
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload integrated experiment outputs (not a release)
+        if: ${{ !inputs.split }}
         uses: actions/upload-artifact@v7.0.2
         with:
           name: ea3500-integrated-safe-cpu6-mwl8k-no-lag-${{ github.sha }}
