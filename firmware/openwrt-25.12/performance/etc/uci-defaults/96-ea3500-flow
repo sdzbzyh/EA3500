@@ -1,0 +1,8 @@
+#!/bin/sh
+# 仅在首次安装且没有用户策略时启用软件流表。
+[ "$(cat /tmp/sysinfo/board_name)" = linksys,ea3500 ] || exit 0
+uci -q get 'firewall.@defaults[0]' >/dev/null || exit 1
+uci -q get 'firewall.@defaults[0].flow_offloading' >/dev/null && exit 0
+uci -q get 'firewall.@defaults[0].flow_offloading_hw' >/dev/null && exit 0
+[ ! -s /etc/config/sqm ] || exit 0
+uci set 'firewall.@defaults[0].flow_offloading=1' && uci commit firewall

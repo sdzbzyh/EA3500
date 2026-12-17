@@ -3,12 +3,13 @@ name: EA3500 integrated full-feature and hardware experiments
 on:
   push:
     branches:
-      - arena/968a9058-ea3500
+      - arena/3a69045c-ea3500
     paths:
       - .github/workflows/ea3500-integrated-experiments.yml
       - firmware/openwrt-25.12/ea3500.config.seed
       - firmware/openwrt-25.12/feeds.lock
       - firmware/openwrt-25.12/files/**
+      - firmware/openwrt-25.12/performance/**
       - firmware/openwrt-25.12/experimental/ea3500-dual-cpu.patch
       - firmware/openwrt-25.12/experimental/mwl8k-cap-derived-antennas.patch
       - firmware/openwrt-25.12/experimental/mwl8k-ea3500-2tx-profile.patch
@@ -37,6 +38,7 @@ jobs:
             firmware/openwrt-25.12/ea3500.config.seed
             firmware/openwrt-25.12/feeds.lock
             firmware/openwrt-25.12/files
+            firmware/openwrt-25.12/performance
             firmware/openwrt-25.12/experimental/ea3500-dual-cpu.patch
             firmware/openwrt-25.12/experimental/mwl8k-cap-derived-antennas.patch
             firmware/openwrt-25.12/experimental/mwl8k-ea3500-2tx-profile.patch
@@ -65,7 +67,7 @@ jobs:
           while read -r feed revision; do
             [[ -z "$feed" || "$feed" == \#* ]] && continue
             if ! git -C "feeds/$feed" cat-file -e "$revision^{commit}" 2>/dev/null; then
-              git -C "feeds/$feed" fetch --deepen=50 origin openwrt-25.12
+              git -C "feeds/$feed" fetch --depth=1 origin "$revision"
             fi
             git -C "feeds/$feed" cat-file -e "$revision^{commit}"
             git -C "feeds/$feed" checkout --detach "$revision"
@@ -101,7 +103,10 @@ jobs:
           # bond: DSA LAG FDB offload is missing and the previous image panicked.
           ! find files/etc/uci-defaults -name '95-ea3500-cpu-bond' -print -quit | grep -q .
           ! grep -q '^CONFIG_PACKAGE_kmod-bonding=y$' .config
+          cp -a "$GITHUB_WORKSPACE/firmware/openwrt-25.12/performance/." files/
+          echo CONFIG_PACKAGE_kmod-nft-offload=y >> .config
           make defconfig
+          grep -qx CONFIG_PACKAGE_kmod-nft-offload=y .config
           for symbol in \
             CONFIG_TARGET_kirkwood_generic_DEVICE_linksys_ea3500 \
             CONFIG_PACKAGE_kmod-mwl8k \
@@ -140,7 +145,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          module=$(find build_dir -path '*/backports-*/drivers/net/wireless/marvell/mwl8k.ko' -print -quit)
+          test -s "$module"
+          grep -aFq 'Firmware antenna masks' "$module"
+          grep -aFq 'EA3500 2.4 GHz profile' "$module"
           out=bin/targets/kirkwood/generic
+          test -s "$out"/*ea3500*sysupgrade.bin
+          cp .config "$out/ea3500-build.config"
           mapfile -t images < <(find "$out" -maxdepth 1 -type f -iname '*ea3500*' -print | sort)
           (( ${#images[@]} > 0 )) || { echo 'No EA3500 images found' >&2; exit 1; }
           mapfile -t factory < <(find "$out" -maxdepth 1 -type f -iname '*ea3500*factory.bin' -print)
@@ -152,7 +163,7 @@ jobs:
           done
           mapfile -t manifests < <(find "$out" -maxdepth 1 -type f -iname '*ea3500*manifest' -print)
           (( ${#manifests[@]} > 0 )) || { echo 'No EA3500 package manifest found' >&2; exit 1; }
-          for pkg in apk-mbedtls luci-app-package-manager luci-i18n-base-zh-cn ip-bridge mwl8k-firmware kmod-zram zram-swap; do
+          for pkg in kmod-nft-offload kmod-mwl8k kmod-usb-storage kmod-fs-ext4 apk-mbedtls luci-app-package-manager luci-i18n-base-zh-cn ip-bridge mwl8k-firmware kmod-zram zram-swap; do
             grep -q "^${pkg} -" "${manifests[0]}" || { echo "Missing package in manifest: $pkg" >&2; exit 1; }
           done
           printf '%s\n' "${images[@]}"
