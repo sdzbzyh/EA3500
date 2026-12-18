@@ -60,3 +60,11 @@ bootm 0x02000000
 - UCI 默认 input/forward REJECT，WAN 区 input REJECT、forward DROP，软件卸载为 1。仅确认配置，未核对完整运行规则，不证明二层隔离。
 - eth1、ethernet2、internet 均为 up/down 计数 1/0；eth0 为 2/1，符合 preinit 与正式网络阶段两次 up 的时序，不能确定 down 原因。本轮 WAN 未再掉链，不证明旧故障已修复。
 - 负载 0.07/0.17/0.13，MemAvailable 6080 KiB，swap 12032/26620 KiB。zram 原始 12275712 B、压缩 6251451 B、分配 8609792 B。暂缓无线和传输测试；不据此合入 NAND。下一关是隔离环境中双侧验证二层转发，不是跑分。
+
+### 第二轮 RAM：硬件回读诊断，不改变转发策略
+
+Linux v6.12.121 `chip.c` 中 `mv88e6xxx_bridge_map` 会在桥成员变化时重算本地入口映射；离桥还会恢复独立端口。PVT 跳过本地物理设备，不能用本地映射证明虚拟桥转发行为。`mv88e6xxx_port_db_load_purge` 在相应 FID 中对静态单播设置单一端口位，其他条目可合并端口位。`tag_dsa.c` 按源设备和端口查找用户接口。以上都不能靠 Linux 的 upper/lower 单独验收。`global1.c` 的 `mv88e6095_g1_set_cpu_port` 改写全局 MONITOR_CTL 的 ARP_DEST 字段，而非逐端口目的；两个 CPU 口设置可能覆盖同一字段，需看实际值，不强制改回 5。
+
+本次仅在 split 实验中，已有映射写入成功后读回 PORT_BASE_VLAN（0x06）并掩掉非端口位；端口初始化后读取一次 G1 MONITOR_CTL（0x1a）。诊断失败记录警告，不改变原写操作的返回值。不增加寄存器写入，不在数据包路径打印。仅保留 RAM 产物，另存实际 backports `mac80211-rx-context.txt`，供后续核对旧版 RX 告警行，不能替代历史模块符号。
+
+使用与首测相同的高地址启动方法，隔离 WAN，待四口入桥后串口运行 `dmesg | grep -E 'EA3500 (split|map|monitor)'`，仅保存这一次命令输出为 map.log，电脑执行 `python3 tools/check_ea3500_map.py map.log`。p0–p3 最初可为 0x20，最终应依次为 0x2e、0x2d、0x2b、0x27；p4 一直为 0x40；p5、p6 的 0x5f、0x3f 是 CPU 入口原有全端口去自身，不是外部口互通证明。工具检查历史写读匹配、初始化期间用户口限制和最后一次写后回读，不能检测其他路径后续改写、实际跨域帧或 FDB 内容。合成正常、重复启动、错映射、写读不符、缺端口、读失败用例已复核。暂缓传输与无线测试。

@@ -71,3 +71,51 @@
  
  	pvlan = 0;
  
+@@ -1615,11 +1629,27 @@
+ static int mv88e6xxx_port_vlan_map(struct mv88e6xxx_chip *chip, int port)
+ {
+ 	u16 output_ports = mv88e6xxx_port_vlan(chip, chip->ds->index, port);
++	u16 reg;
++	int err;
+ 
+ 	/* prevent frames from going back out of the port they came in on */
+ 	output_ports &= ~BIT(port);
+ 
+-	return mv88e6xxx_port_set_vlan_map(chip, port, output_ports);
++	err = mv88e6xxx_port_set_vlan_map(chip, port, output_ports);
++	if (err || chip->info->prod_num != MV88E6XXX_PORT_SWITCH_ID_PROD_6171 ||
++	    !of_machine_is_compatible("linksys,ea3500"))
++		return err;
++
++	/* Diagnostic reads must not change the result of the write. */
++	err = mv88e6xxx_port_read(chip, port, MV88E6XXX_PORT_BASE_VLAN, &reg);
++	if (err) {
++		dev_warn(chip->dev, "EA3500 map p%d read error %d\n", port, err);
++	} else {
++		reg &= mv88e6xxx_port_mask(chip);
++		dev_info(chip->dev, "EA3500 map p%d requested=0x%02x read=0x%02x\n",
++			 port, output_ports, reg);
++	}
++	return 0;
+ }
+ 
+ static void mv88e6xxx_port_stp_state_set(struct dsa_switch *ds, int port,
+@@ -4061,6 +4091,18 @@
+ 		err = mv88e6xxx_setup_port(chip, i);
+ 		if (err)
+ 			goto unlock;
++	}
++
++	if (chip->info->prod_num == MV88E6XXX_PORT_SWITCH_ID_PROD_6171 &&
++	    of_machine_is_compatible("linksys,ea3500")) {
++		u16 monitor;
++		int rc = mv88e6xxx_g1_read(chip, MV88E6185_G1_MONITOR_CTL, &monitor);
++
++		if (rc)
++			dev_warn(chip->dev, "EA3500 monitor read error %d\n", rc);
++		else
++			dev_info(chip->dev, "EA3500 monitor raw=0x%04x arp_dest=%u\n",
++				 monitor, (unsigned int)FIELD_GET(MV88E6185_G1_MONITOR_CTL_ARP_DEST_MASK, monitor));
+ 	}
+ 
+ 	err = mv88e6xxx_irl_setup(chip);

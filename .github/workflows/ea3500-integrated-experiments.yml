@@ -201,7 +201,14 @@ jobs:
           set -euo pipefail
           kernel=$(find openwrt/build_dir -path '*/linux-6.12.*/net/dsa/dsa.o' -print -quit)
           grep -aFq 'EA3500 split: LAN CPU5' "$kernel"
+          tree=${kernel%/net/dsa/dsa.o}
+          grep -aFq 'EA3500 map p' "$tree/drivers/net/dsa/mv88e6xxx/chip.o"
           mkdir lab
+          rx=$(find openwrt/build_dir -path '*/backports-*/net/mac80211/rx.c' -print -quit)
+          test -s "$rx"
+          nl -ba "$rx" | sed -n '5360,5440p' > lab/mac80211-rx-context.txt
+          test -s lab/mac80211-rx-context.txt
+          sed -n '5400p' "$rx"
           out=openwrt/bin/targets/kirkwood/generic
           grep -qx CONFIG_AUTO_ZRELADDR=y "${kernel%/net/dsa/dsa.o}/.config"
           images=("$out"/*ea3500*initramfs*uImage)
