@@ -35,8 +35,8 @@ ea3500_write_inactive() {
     active=$(fw_printenv -n boot_part) || return 1
     current=$(fw_printenv -n bootcmd) || return 1
     case "$active:$current:$(cat /sys/class/ubi/ubi0/mtd_num)" in
-        '1:run nandboot:4') next=2; boot=altnandboot ;;
-        '2:run altnandboot:6') next=1; boot=nandboot ;;
+        '1:run nandboot:4'|'1:"run nandboot":4') next=2; boot=altnandboot ;;
+        '2:run altnandboot:6'|'2:"run altnandboot":6') next=1; boot=nandboot ;;
         *) return 1 ;;
     esac
     CI_KERNPART="kernel$next"
@@ -53,6 +53,11 @@ ea3500_write_inactive() {
     ea3500_match "$1" "/dev/$vol" "${dir}root" "$root" || return 1
     nand_do_restore_config && sync || return 1
     # Commit both settings together only after the writes and config restore.
-    printf 'boot_part %s\nbootcmd run %s\n' "$next" "$boot" | fw_setenv -s - || return 1
-    [ "$(fw_printenv -n boot_part)" = "$next" ] && [ "$(fw_printenv -n bootcmd)" = "run $boot" ]
+    # Preserve the existing command spelling, including literal outer quotes.
+    case "$current" in
+        '"'*) boot="\"run $boot\"" ;;
+        *) boot="run $boot" ;;
+    esac
+    printf 'boot_part %s\nbootcmd %s\n' "$next" "$boot" | fw_setenv -s - || return 1
+    [ "$(fw_printenv -n boot_part)" = "$next" ] && [ "$(fw_printenv -n bootcmd)" = "$boot" ]
 }

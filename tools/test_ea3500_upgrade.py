@@ -42,7 +42,7 @@ with TemporaryDirectory() as tmp:
     (t/'nandboot').write_text('nand read.e 0x2000000 0x200000 0x400000;')
     (t/'altnandboot').write_text('nand read.e 0x2000000 0x1600000 0x400000;')
     (t/'test.sh').write_text(source+mock)
-    for fault in ('ok','write','corrupt','restore','commit','slot','extra'):
+    for fault in ('ok','quoted','mismatch','suffix','write','corrupt','restore','commit','slot','extra'):
         if fault == 'extra':
             (d/'extra').touch()
         subprocess.run(['tar','cf','image.tar',d.name],cwd=t,check=True)
@@ -50,16 +50,23 @@ with TemporaryDirectory() as tmp:
             for shell in [['sh']]+([['busybox','ash']] if shutil.which('busybox') else []):
                 (t/'active').write_text(str(0 if fault=='slot' else 2+2*part))
                 (t/'boot_part').write_text(str(part))
-                (t/'bootcmd').write_text('run nandboot' if part==1 else 'run altnandboot')
+                commands = {1:'run nandboot', 2:'run altnandboot'}
+                cmd = commands[3-part if fault=='mismatch' else part]
+                if fault in ('quoted','mismatch','suffix'):
+                    cmd = f'"{cmd}"' + (';' if fault=='suffix' else '')
+                (t/'bootcmd').write_text(cmd)
+                ok = fault in ('ok','quoted')
                 (t/'log').write_text('')
                 p = subprocess.run(shell+['test.sh',fault],cwd=t)
                 log = (t/'log').read_text().splitlines()
-                assert (p.returncode==0)==(fault=='ok'), (shell,fault,log)
-                assert ('commit' in log)==(fault in ('ok','commit')), log
-                assert (not log)==(fault in ('extra','slot')), log
+                assert (p.returncode==0)==ok, (shell,fault,log)
+                assert ('commit' in log)==(ok or fault=='commit'), log
+                assert (not log)==(fault in ('extra','slot','mismatch','suffix')), log
                 if log:
                     assert log[0]==f'kernel{3-part} rootfs{3-part}'
-                if fault=='ok':
+                if ok:
+                    expected = commands[3-part]
+                    assert (t/'bootcmd').read_text().strip() == (f'"{expected}"' if fault=='quoted' else expected)
                     assert log[1:]==['restore','sync','commit']
                 else:
                     assert (t/'boot_part').read_text()==str(part)

@@ -36,8 +36,8 @@ review() {
     part=$(read_key boot_part) || exit 1
     cmd=$(read_key bootcmd) || exit 1
     case "$part:$cmd" in
-        '1:run nandboot') expected=4 ;;
-        '2:run altnandboot') expected=6 ;;
+        '1:run nandboot'|'1:"run nandboot"') expected=4 ;;
+        '2:run altnandboot'|'2:"run altnandboot"') expected=6 ;;
         *) fail 'boot_part/bootcmd unknown or inconsistent' ;;
     esac
     echo "environment selected slot: $part"
