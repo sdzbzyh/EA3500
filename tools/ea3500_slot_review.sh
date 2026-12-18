@@ -5,9 +5,17 @@ export LC_ALL=C
 fail() { echo "STOP: $1" >&2; exit 1; }
 
 check_geometry() {
-    awk 'BEGIN { split("u-boot u_env s_env kernel1 rootfs1 kernel2 rootfs2 syscfg unused", n)
+    # NAND boots can rename only the rootfs actually attached to ubi0.
+    local backing=none
+    if [ -r "$3" ]; then
+        backing=$(cat "$3") || fail 'ubi0 backing partition'
+        case "$backing" in 4|6) ;; *) fail 'ubi0 backing partition' ;; esac
+    fi
+    awk -v active="$backing" 'BEGIN { split("u-boot u_env s_env kernel1 rootfs1 kernel2 rootfs2 syscfg unused", n)
                  split("00080000 00004000 00004000 01400000 01000000 01400000 01000000 01600000 00178000", s) }
-         /^mtd/ { i++; if (NF != 4 || $1 != ("mtd" (i-1) ":") || $2 != s[i] ||
+         /^mtd/ { i++
+                  if ((i==5 || i==7) && active==i-1 && $4=="\"ubi\"") n[i]="ubi"
+                  if (NF != 4 || $1 != ("mtd" (i-1) ":") || $2 != s[i] ||
                         $3 != "00004000" || $4 != ("\"" n[i] "\"")) bad=1 }
          END { exit (bad || i != 9) }' "$1" || fail 'MTD layout'
     awk 'NF && $1 !~ /^#/ { n++; if (NF != 4 || $1 != "/dev/mtd1" || $2 != "0x0" ||
@@ -28,7 +36,7 @@ check_read() {
 }
 
 review() {
-    check_geometry "$1" "$2"
+    check_geometry "$1" "$2" "$4"
     legacy=0
     check_read nandboot 0x200000
     check_read altnandboot 0x1600000
