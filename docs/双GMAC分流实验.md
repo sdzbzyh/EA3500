@@ -68,3 +68,9 @@ Linux v6.12.121 `chip.c` 中 `mv88e6xxx_bridge_map` 会在桥成员变化时重�
 本次仅在 split 实验中，已有映射写入成功后读回 PORT_BASE_VLAN（0x06）并掩掉非端口位；端口初始化后读取一次 G1 MONITOR_CTL（0x1a）。诊断失败记录警告，不改变原写操作的返回值。不增加寄存器写入，不在数据包路径打印。仅保留 RAM 产物，另存实际 backports `mac80211-rx-context.txt`，供后续核对旧版 RX 告警行，不能替代历史模块符号。
 
 使用与首测相同的高地址启动方法，隔离 WAN，待四口入桥后串口运行 `dmesg | grep -E 'EA3500 (split|map|monitor)'`，仅保存这一次命令输出为 map.log，电脑执行 `python3 tools/check_ea3500_map.py map.log`。p0–p3 最初可为 0x20，最终应依次为 0x2e、0x2d、0x2b、0x27；p4 一直为 0x40；p5、p6 的 0x5f、0x3f 是 CPU 入口原有全端口去自身，不是外部口互通证明。工具检查历史写读匹配、初始化期间用户口限制和最后一次写后回读，不能检测其他路径后续改写、实际跨域帧或 FDB 内容。合成正常、重复启动、错映射、写读不符、缺端口、读失败用例已复核。暂缓传输与无线测试。
+
+### 第二轮实机结果：#50208951232（d151976）
+
+Actions 成功；[布局、单次 dmesg 摘录及 backports 构建源码节选](evidence/50208951232/)已归档。map.txt 为用户回传内容去重复和设备前缀后的转录。运行 `python3 tools/check_ea3500_map.py docs/evidence/50208951232/map.txt` 通过。7 次初始化、10 次入桥读写均相符，p0–6 各自最后一次 2e/2d/2b/27/40/5f/3f。并非同一时刻全表快照。3.648 秒 G1 0x1a=0x666f，ARP_DEST=6，不说明所有 ARP 经 WAN；没有依据改写。LAN2 和 WAN 都协商千兆，eth0 收发 1107/418 包、eth1 446/481，均无错误或丢弃；ethernet2 RX drop 22，ethernet1 TX drop 4，br-lan TX drop 2，需对比增量。Available 3944 KiB，swap 11820/26620 KiB。内核未见回溯，early userspace 仍有 fw_env.config 和 NVMEM 提示。
+
+本版 rx.c:5400 对应 WARN_ON(!sband)，不是 MCS 检查。旧 #50055137201 同 backports 版本的六次告警很可能是已入范围但 wiphy 未注册的频段；未取得旧模块逐行核对。v6.18.67 mwl8k_rxd_ap_process 按描述符 channel > 14 判为 5 GHz，否则为 2.4 GHz，尚无触发时的描述符证据。若复现先限频记录 phy/channel/band/注册频段，不伪造信道或删除 WARN。仍待独立二层隔离验证，维持 RAM-only。

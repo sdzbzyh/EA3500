@@ -1,0 +1,81 @@
+  5360				prev = sdata;
+  5361				continue;
+  5362			}
+  5363	
+  5364			rx.sdata = prev;
+  5365			ieee80211_rx_for_interface(&rx, skb, false);
+  5366	
+  5367			prev = sdata;
+  5368		}
+  5369	
+  5370		if (prev) {
+  5371			rx.sdata = prev;
+  5372	
+  5373			if (ieee80211_rx_for_interface(&rx, skb, true))
+  5374				return;
+  5375		}
+  5376	
+  5377	 out:
+  5378		dev_kfree_skb(skb);
+  5379	}
+  5380	
+  5381	/*
+  5382	 * This is the receive path handler. It is called by a low level driver when an
+  5383	 * 802.11 MPDU is received from the hardware.
+  5384	 */
+  5385	void ieee80211_rx_list(struct ieee80211_hw *hw, struct ieee80211_sta *pubsta,
+  5386			       struct sk_buff *skb, struct list_head *list)
+  5387	{
+  5388		struct ieee80211_local *local = hw_to_local(hw);
+  5389		struct ieee80211_rate *rate = NULL;
+  5390		struct ieee80211_supported_band *sband;
+  5391		struct ieee80211_rx_status *status = IEEE80211_SKB_RXCB(skb);
+  5392		struct ieee80211_hdr *hdr = (struct ieee80211_hdr *)skb->data;
+  5393	
+  5394		WARN_ON_ONCE(softirq_count() == 0);
+  5395	
+  5396		if (WARN_ON(status->band >= NUM_NL80211_BANDS))
+  5397			goto drop;
+  5398	
+  5399		sband = local->hw.wiphy->bands[status->band];
+  5400		if (WARN_ON(!sband))
+  5401			goto drop;
+  5402	
+  5403		/*
+  5404		 * If we're suspending, it is possible although not too likely
+  5405		 * that we'd be receiving frames after having already partially
+  5406		 * quiesced the stack. We can't process such frames then since
+  5407		 * that might, for example, cause stations to be added or other
+  5408		 * driver callbacks be invoked.
+  5409		 */
+  5410		if (unlikely(local->quiescing || local->suspended))
+  5411			goto drop;
+  5412	
+  5413		/* We might be during a HW reconfig, prevent Rx for the same reason */
+  5414		if (unlikely(local->in_reconfig))
+  5415			goto drop;
+  5416	
+  5417		/*
+  5418		 * The same happens when we're not even started,
+  5419		 * but that's worth a warning.
+  5420		 */
+  5421		if (WARN_ON(!local->started))
+  5422			goto drop;
+  5423	
+  5424		if (likely(!(status->flag & RX_FLAG_FAILED_PLCP_CRC) &&
+  5425			   !(status->flag & RX_FLAG_NO_PSDU &&
+  5426			     status->zero_length_psdu_type ==
+  5427			     IEEE80211_RADIOTAP_ZERO_LEN_PSDU_NOT_CAPTURED))) {
+  5428			/*
+  5429			 * Validate the rate, unless there was a PLCP error which may
+  5430			 * have an invalid rate or the PSDU was not capture and may be
+  5431			 * missing rate information.
+  5432			 */
+  5433	
+  5434			switch (status->encoding) {
+  5435			case RX_ENC_HT:
+  5436				/*
+  5437				 * rate_idx is MCS index, which can be [0-76]
+  5438				 * as documented on:
+  5439				 *
+  5440				 * https://wireless.wiki.kernel.org/en/developers/Documentation/ieee80211/802.11n

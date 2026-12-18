@@ -1,0 +1,19 @@
+[2.778152] EA3500 split: LAN CPU5/eth0 WAN CPU6/eth1
+[3.466287] EA3500 map p0 requested=0x20 read=0x20
+[3.494667] EA3500 map p1 requested=0x20 read=0x20
+[3.522952] EA3500 map p2 requested=0x20 read=0x20
+[3.551305] EA3500 map p3 requested=0x20 read=0x20
+[3.579651] EA3500 map p4 requested=0x40 read=0x40
+[3.609775] EA3500 map p5 requested=0x5f read=0x5f
+[3.639928] EA3500 map p6 requested=0x3f read=0x3f
+[3.648456] EA3500 monitor raw=0x666f arp_dest=6
+[54.143482] EA3500 map p0 requested=0x20 read=0x20
+[54.513944] EA3500 map p0 requested=0x22 read=0x22
+[54.532317] EA3500 map p1 requested=0x21 read=0x21
+[54.753620] EA3500 map p0 requested=0x26 read=0x26
+[54.773677] EA3500 map p1 requested=0x25 read=0x25
+[54.788617] EA3500 map p2 requested=0x23 read=0x23
+[55.008732] EA3500 map p0 requested=0x2e read=0x2e
+[55.024165] EA3500 map p1 requested=0x2d read=0x2d
+[55.039371] EA3500 map p2 requested=0x2b read=0x2b
+[55.054078] EA3500 map p3 requested=0x27 read=0x27
