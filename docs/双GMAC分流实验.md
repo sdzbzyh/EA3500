@@ -74,3 +74,9 @@ Linux v6.12.121 `chip.c` 中 `mv88e6xxx_bridge_map` 会在桥成员变化时重�
 Actions 成功；[布局、单次 dmesg 摘录及 backports 构建源码节选](evidence/50208951232/)已归档。map.txt 为用户回传内容去重复和设备前缀后的转录。运行 `python3 tools/check_ea3500_map.py docs/evidence/50208951232/map.txt` 通过。7 次初始化、10 次入桥读写均相符，p0–6 各自最后一次 2e/2d/2b/27/40/5f/3f。并非同一时刻全表快照。3.648 秒 G1 0x1a=0x666f，ARP_DEST=6，不说明所有 ARP 经 WAN；没有依据改写。LAN2 和 WAN 都协商千兆，eth0 收发 1107/418 包、eth1 446/481，均无错误或丢弃；ethernet2 RX drop 22，ethernet1 TX drop 4，br-lan TX drop 2，需对比增量。Available 3944 KiB，swap 11820/26620 KiB。内核未见回溯，early userspace 仍有 fw_env.config 和 NVMEM 提示。
 
 本版 rx.c:5400 对应 WARN_ON(!sband)，不是 MCS 检查。旧 #50055137201 同 backports 版本的六次告警很可能是已入范围但 wiphy 未注册的频段；未取得旧模块逐行核对。v6.18.67 mwl8k_rxd_ap_process 按描述符 channel > 14 判为 5 GHz，否则为 2.4 GHz，尚无触发时的描述符证据。若复现先限频记录 phy/channel/band/注册频段，不伪造信道或删除 WARN。仍待独立二层隔离验证，维持 RAM-only。
+
+### #50208951232 续测：FDB、fw4 及计数增量
+
+同一客户端在 ethernet2 上有 `master br-lan` 和 `vlan 4095 self` 动态条目。Linux v6.12.121 [mv88e6xxx.h](https://github.com/gregkh/linux/blob/v6.12.121/include/linux/dsa/mv88e6xxx.h) 定义独立 VID 0、桥 VID VLAN_N_VID−1；[chip.c](https://github.com/gregkh/linux/blob/v6.12.121/drivers/net/dsa/mv88e6xxx/chip.c#L2207-L2221) 在桥未启用 VLAN filtering 时使用后者作私有 PVID。勿手工配置 VID 4095。未见该客户端跨 WAN 学习，空 MDB 不能证明组播隔离。
+
+相对首个快照，eth0 与 ethernet2 均增加 RX/TX 7042/6673 包，eth1 为 7233/7195，internet 为 7232/7195。各口错误和丢弃计数无新增，WAN changes/down/up=1/0/1。netifd 获得 DHCPv4 租约并报告 wan 和 wan6 up；不代表 IPv6 端到端可用。fw4 forward policy drop、TCP/UDP flow add、已建立/关联放行、LAN→WAN 及 WAN 例外规则已加载，未证明卸载命中或二层隔离。radio0/1 各两次 -95，具体命令未知；dnsmasq 单次 UBus Invalid argument 待观察，不能由时间跳变推断原因。
