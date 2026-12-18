@@ -38,3 +38,18 @@ bootm 0x02000000
 ```
 
 只对新高地址镜像使用以上流程。保持源地址 32 MiB，目的地址及入口 16 MiB；这不是改变 Linux 最终物理内存基址。若仍卡住，请记录从 TFTP 到停止的完整串口，脱敏后分析。旧 split 产物不含此处理。
+
+## 高地址实机首测
+
+用户实测 #50057681675（74071d4），Audi R2.2，U-Boot 1.1.4 / Marvell 3.5.9。TFTP 0x02000000 收到 7413523 字节，负载 7413459，正好相差 64。iminfo 和 bootm 校验成功，load/entry 均 0x01000000，出现独立 OK、Starting kernel 和 Linux 6.12.121 控制台。命令行 root=/dev/ram rw，根挂载 tmpfs，确认不是 NAND 系统。实际目标区间 [0x01000000,0x01711ed3)；相同负载按旧地址会占 [0x8000,0x719ed3)，与 U-Boot 代码及 BSS 相交。此前失败样本未取得，无法证明唯一原因；不复试低地址。U-Boot 自行更新 boot_count，所以 RAM 启动不代表整机绝无持久化写入。
+
+2.778 秒打印 LAN CPU5/eth0 WAN CPU6/eth1，4.348 秒 DSA tree 0 setup。eth0/eth1 均 UP、MTU 1508；用户端口 MTU 1500。eth0 ifindex 2，四 LAN iflink 2；eth1 ifindex 3，internet iflink 3。ethernet2/lower_eth0、internet/lower_eth1 存在。两外部口均协商千兆全双工。
+
+| 接口 | 收包 | 发包 | RX/TX 错误及丢弃 |
+|---|---:|---:|---|
+| eth0 | 1773 | 832 | 均 0 |
+| ethernet2 | 1766 | 816 | 均 0 |
+| eth1 | 1054 | 1155 | 均 0 |
+| internet | 1048 | 1148 | 均 0 |
+
+两条上联已有双向活动；非受控快照不证明没有重复帧或跨域泄漏。另有 ethernet1 TX drop 4、br-lan TX drop 2。未见 panic、OOM 或内核回溯；早期仍有 fw_env.config 和 NVMEM 提示。syscfg 已知坏块 3292。根 tmpfs 使用 15.3 MiB；MemAvailable 3428 KiB，ZRAM swap 使用 11264/26620 KiB。不在 RAM 系统做包更新或压力测试。WAN 已有载波且 root 未设密码，只接隔离实验设备。下一步先核对桥成员、VLAN 和防火墙，再在用户恢复传输测试后做双侧独立抓包和隔离验证。禁止用此 RAM 文件刷写。
