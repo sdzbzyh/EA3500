@@ -48,6 +48,8 @@ jobs:
             firmware/openwrt-25.12/experimental/mwl8k-ea3500-2tx-profile.patch
             firmware/openwrt-25.12/experimental/split
             tools/ea3500_review.sh
+            tools/ea3500_slot_review.sh
+            tools/test_ea3500_upgrade.py
           sparse-checkout-cone-mode: false
 
       - name: Install OpenWrt host dependencies
@@ -107,6 +109,12 @@ jobs:
           split="$GITHUB_WORKSPACE/firmware/openwrt-25.12/experimental/split"
           sh -n "$GITHUB_WORKSPACE/tools/ea3500_review.sh"
           patch --batch --fuzz=0 -p1 < "$split/wifi-defaults.patch"
+          patch --batch --fuzz=0 -p1 < "$split/boot-guard.patch"
+          python3 "$GITHUB_WORKSPACE/tools/test_ea3500_upgrade.py"
+          install -Dm755 "$GITHUB_WORKSPACE/tools/ea3500_slot_review.sh" files/usr/sbin/ea3500-slot-review
+          install -Dm755 "$split/ea3500-lab" files/usr/sbin/ea3500-lab
+          install -Dm644 "$split/upgrade-ea3500.sh" files/lib/upgrade/ea3500.sh
+          for script in files/usr/sbin/ea3500-* files/lib/upgrade/ea3500.sh; do sh -n "$script"; done
           install -Dm755 "$GITHUB_WORKSPACE/tools/ea3500_review.sh" files/usr/sbin/ea3500-review
           cp "$split/953-mwl8k-rx-band.patch" package/kernel/mac80211/patches/mwl/
           install -Dm644 "$GITHUB_WORKSPACE/firmware/openwrt-25.12/experimental/split/950-ea3500-split.patch" \

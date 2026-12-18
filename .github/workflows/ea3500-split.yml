@@ -6,6 +6,8 @@ on:
       - .github/workflows/ea3500-split.yml
       - firmware/openwrt-25.12/experimental/split/**
       - tools/ea3500_review.sh
+      - tools/ea3500_slot_review.sh
+      - tools/test_ea3500_upgrade.py
   workflow_dispatch:
 permissions:
   contents: read

@@ -1,0 +1,76 @@
+#!/bin/sh
+# 串口台架助手；不写入 UCI、环境或分区。不自动运行。
+set -eu
+net=/sys/class/net
+fail() { echo "STOP: $1" >&2; exit 1; }
+value() { cat "$net/$1/$2"; }
+check_paths() {
+    for p in ethernet1 ethernet2 ethernet3 ethernet4; do
+        [ "$(value "$p" iflink)" = "$(value eth0 ifindex)" ] || fail "$p conduit"
+    done
+    [ "$(value internet iflink)" = "$(value eth1 ifindex)" ] || fail 'WAN conduit'
+    [ ! -e "$net/internet/master" ] || fail 'WAN enslaved'
+}
+health() {
+    check_paths
+    awk '/^(MemAvailable|SUnreclaim|SwapFree):/{print $1,$2}' /proc/meminfo
+    awk '/^(pswpin|pswpout|pgscan_direct|allocstall_normal|oom_kill) /{print}' /proc/vmstat
+    cat /sys/block/zram0/mm_stat
+    for p in ethernet2 internet eth0 eth1; do
+        printf '%s' "$p"
+        for f in carrier carrier_down_count statistics/rx_errors statistics/tx_errors statistics/rx_dropped statistics/tx_dropped; do
+            n=$(value "$p" "$f")
+            printf ' %s' "$n"
+        done
+        echo
+    done
+}
+watch_day() {
+    read -r start rest < /proc/uptime
+    end=$((${start%.*}+86400))
+    echo 'carrier down rx_err tx_err rx_drop tx_drop'
+    while :; do
+        read -r now rest < /proc/uptime
+        echo "uptime $now"
+        health
+        [ "${now%.*}" -lt "$end" ] || break
+        sleep 300
+    done
+    ea3500-review
+}
+restore() {
+    if [ ! -e "$net/ethernet4/master" ]; then
+        ip link set dev ethernet4 master br-lan || fail 'restore ethernet4; restart RAM lab'
+    fi
+    [ -e "$net/br-lan/brif/ethernet4" ] || fail 'unexpected master'
+}
+bridge_cycle() {
+    awk '$2=="/" && $3=="tmpfs" {ok=1} END{exit !ok}' /proc/mounts || fail 'RAM only'
+    check_paths
+    [ -e "$net/br-lan/brif/ethernet4" ] || fail 'not bridged'
+    [ "$(value ethernet4 carrier)" = 0 ] || fail 'ethernet4 in use'
+    [ "$(value internet carrier)" = 0 ] || fail 'disconnect WAN first'
+    [ "$(value ethernet2 carrier)" = 1 ] || fail 'LAN2 not up'
+    before=$(value ethernet2 carrier_down_count)
+    trap restore EXIT
+    trap 'exit 1' HUP INT TERM
+    ip link set dev ethernet4 nomaster
+    sleep 1
+    [ ! -e "$net/ethernet4/master" ] || fail 'detach'
+    check_paths
+    restore
+    trap - EXIT HUP INT TERM
+    sleep 2
+    check_paths
+    [ -e "$net/br-lan/brif/ethernet4" ] || fail 'rejoin'
+    [ "$(value ethernet2 carrier_down_count)" = "$before" ] || fail 'LAN2 flap'
+    ea3500-review
+    echo 'LAN4 detached/rejoined; inspect warnings and external captures separately.'
+}
+[ "$(cat /tmp/sysinfo/board_name)" = linksys,ea3500 ] || fail 'board'
+case ${1:-snapshot} in
+    snapshot) health ;;
+    watch-24h) watch_day ;;
+    isolated-ram-cycle-lan4) bridge_cycle ;;
+    *) fail 'snapshot | watch-24h | isolated-ram-cycle-lan4' ;;
+esac

@@ -1,0 +1,99 @@
+--- a/package/boot/uboot-tools/uboot-envtools/files/fw_defaults
++++ b/package/boot/uboot-tools/uboot-envtools/files/fw_defaults
+@@ -1,5 +1,10 @@
+ . /lib/functions/uci-defaults.sh
+ 
++# EA3500 has no environment NVMEM fallback. Never import defaults from
++# an unconfigured device or create a partial environment cache.
++if [ "$(cat /tmp/sysinfo/board_name)" = linksys,ea3500 ] && [ ! -e /etc/fw_env.config ]; then
++    exit 0
++fi
+ fw_loadenv
+ 
+ board_config_update
+--- a/package/boot/uboot-tools/uboot-envtools/files/uboot-envtools.sh
++++ b/package/boot/uboot-tools/uboot-envtools/files/uboot-envtools.sh
+@@ -42,6 +42,8 @@
+ 	config_get envsize "$1" envsize
+ 	config_get secsize "$1" secsize
+ 	config_get numsec "$1" numsec
++	local file="/etc/fw_${cfgtype#uboot}.config"
++	[ -e "$file" ] || touch "$file" || return 1
+ 	grep -q "^[[:space:]]*${dev}[[:space:]]*${offset}" "/etc/fw_${cfgtype#uboot}.config" || echo "$dev $offset $envsize $secsize $numsec" >>"/etc/fw_${cfgtype#uboot}.config"
+ }
+ 
+--- a/target/linux/kirkwood/base-files/lib/upgrade/platform.sh
++++ b/target/linux/kirkwood/base-files/lib/upgrade/platform.sh
+@@ -1,4 +1,4 @@
+-RAMFS_COPY_BIN='fw_printenv fw_setenv strings'
++RAMFS_COPY_BIN='fw_printenv fw_setenv strings head sha256sum'
+ RAMFS_COPY_DATA='/etc/fw_env.config /var/lock/fw_printenv.lock'
+ 
+ PART_NAME=firmware
+@@ -8,6 +8,11 @@
+ 	local board="$(board_name)"
+ 
+ 	case "$board" in
++	linksys,ea3500)
++		local dir kernel root; /usr/sbin/ea3500-slot-review >&2 || return 1
++		ea3500_validate_tar "$1" || return 1
++		return 0
++		;;
+ 	netgear,readynas-duo-v2)
+ 		# let's store how rootfs is mounted
+ 		cp /proc/mounts /tmp/mounts
+@@ -37,8 +42,17 @@
+ 	iptime,nas1)
+ 		default_do_upgrade "$1"
+ 		;;
++	linksys,ea3500)
++		if ea3500_write_inactive "$1"; then
++			sync
++			echo 'sysupgrade successful'
++			umount -a
++			reboot -f
++		fi
++		nand_do_upgrade_failed
++		return 1
++		;;
+ 	linksys,e4200-v2|\
+-	linksys,ea3500|\
+ 	linksys,ea4500)
+ 		platform_do_upgrade_linksys "$1"
+ 		;;
+--- a/package/base-files/files/lib/upgrade/nand.sh
++++ b/package/base-files/files/lib/upgrade/nand.sh
+@@ -339,7 +339,7 @@
+ 			# These devices brick if the kernel partition is erased.
+ 			# Hence only invalidate kernel for now.
+ 			dd if=/dev/zero bs=4096 count=1 2> /dev/null | \
+-				mtd write - "$CI_KERNPART"
++				mtd write - "$CI_KERNPART" || return 1
+ 		else
+ 			ubi_kernel_length="$kernel_length"
+ 		fi
+@@ -352,7 +352,7 @@
+ 		local ubidev="$( nand_find_ubi "${CI_ROOT_UBIPART:-$CI_UBIPART}" )"
+ 		local root_ubivol="$( nand_find_volume $ubidev "$CI_ROOTPART" )"
+ 		$cmd < "$tar_file" | tar xOf - "$board_dir/root" | \
+-			ubiupdatevol /dev/$root_ubivol -s "$rootfs_length" -
++			ubiupdatevol /dev/$root_ubivol -s "$rootfs_length" - || return 1
+ 	fi
+ 	if [ "$kernel_length" ]; then
+ 		if [ "$kernel_mtd" ]; then
+@@ -362,13 +362,13 @@
+ 					nandwrite "/dev/mtd${kernel_mtd}" -
+ 			else
+ 				$cmd < "$tar_file" | tar xOf - "$board_dir/kernel" | \
+-					mtd write - "$CI_KERNPART"
++					mtd write - "$CI_KERNPART" || return 1
+ 			fi
+ 		else
+ 			local ubidev="$( nand_find_ubi "${CI_KERN_UBIPART:-$CI_UBIPART}" )"
+ 			local kern_ubivol="$( nand_find_volume $ubidev "$CI_KERNPART" )"
+ 			$cmd < "$tar_file" | tar xOf - "$board_dir/kernel" | \
+-				ubiupdatevol /dev/$kern_ubivol -s "$kernel_length" -
++				ubiupdatevol /dev/$kern_ubivol -s "$kernel_length" - || return 1
+ 		fi
+ 	fi
+ 
