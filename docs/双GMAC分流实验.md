@@ -53,3 +53,10 @@ bootm 0x02000000
 | internet | 1048 | 1148 | 均 0 |
 
 两条上联已有双向活动；非受控快照不证明没有重复帧或跨域泄漏。另有 ethernet1 TX drop 4、br-lan TX drop 2。未见 panic、OOM 或内核回溯；早期仍有 fw_env.config 和 NVMEM 提示。syscfg 已知坏块 3292。根 tmpfs 使用 15.3 MiB；MemAvailable 3428 KiB，ZRAM swap 使用 11264/26620 KiB。不在 RAM 系统做包更新或压力测试。WAN 已有载波且 root 未设密码，只接隔离实验设备。下一步先核对桥成员、VLAN 和防火墙，再在用户恢复传输测试后做双侧独立抓包和隔离验证。禁止用此 RAM 文件刷写。
+
+### #50057681675 启动约 11 分钟：只读配置核对通过
+
+- `bridge link` 和 `brif` 一致：br-lan 只有 ethernet1–4、phy0-ap0、phy1-ap0；ethernet2 和两 AP forwarding，其他三口无载波。eth0 的 upper 只有四 LAN，eth1 只有 internet，与先前 iflink、lower 一致。wan/wan6 均指向 internet。桥及成员显示 VID 1 PVID untagged，但 vlan_filtering=0，不能据此推断芯片 VTU 隔离。
+- UCI 默认 input/forward REJECT，WAN 区 input REJECT、forward DROP，软件卸载为 1。仅确认配置，未核对完整运行规则，不证明二层隔离。
+- eth1、ethernet2、internet 均为 up/down 计数 1/0；eth0 为 2/1，符合 preinit 与正式网络阶段两次 up 的时序，不能确定 down 原因。本轮 WAN 未再掉链，不证明旧故障已修复。
+- 负载 0.07/0.17/0.13，MemAvailable 6080 KiB，swap 12032/26620 KiB。zram 原始 12275712 B、压缩 6251451 B、分配 8609792 B。暂缓无线和传输测试；不据此合入 NAND。下一关是隔离环境中双侧验证二层转发，不是跑分。
