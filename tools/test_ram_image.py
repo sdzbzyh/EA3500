@@ -27,3 +27,25 @@ for bad in (src[:-1], src[:-1] + b'x', src[:4] + bytes(4) + src[8:], sample((16 
         continue
     raise AssertionError('未拒绝无效输入')
 print('PASS')
+
+import io
+import sys
+import tarfile
+import tempfile
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'firmware/openwrt-25.12/experimental/split'))
+from check_nand import verify
+
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp) / 'sysupgrade.bin'
+    for kernel in (sample(4096), relocate(sample(4096)), src):
+        with tarfile.open(path, 'w') as tar:
+            for name, data in [('CONTROL', b'BOARD=linksys_ea3500\n'), ('kernel', kernel), ('root', b'hsqs')]:
+                item = tarfile.TarInfo('sysupgrade-linksys_ea3500/' + name)
+                item.size = len(data)
+                tar.addfile(item, io.BytesIO(data))
+        try:
+            verify(path)
+        except ValueError:
+            assert kernel != sample(4096)
+        else:
+            assert kernel == sample(4096)

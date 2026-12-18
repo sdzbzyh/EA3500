@@ -1,0 +1,22 @@
+--- a/package/network/config/wifi-scripts/files-ucode/lib/netifd/wireless/mac80211.sh
++++ b/package/network/config/wifi-scripts/files-ucode/lib/netifd/wireless/mac80211.sh
+@@ -100,12 +100,16 @@
+ 	else
+ 		config.txpower = 'auto';
+ 
+-	log(`Configuring '${phy}' distance: ${config.distance}`);
+-	if (antenna_changed) {
++	// MWL8K handles the default chains internally and has no coverage-class op.
++	let driver = fs.readlink(`/sys/class/ieee80211/${phy}/device/driver`);
++	let mwl = driver && match(driver, /\/mwl8k$/);
++	let defaults = config.txantenna == 0xffffffff && config.rxantenna == 0xffffffff;
++	if (antenna_changed && !(mwl && defaults)) {
+ 		log(`Setting antenna for '${phy}' txantenna: ${config.txantenna}, rxantenna: ${config.rxantenna}`);
+ 		system(`iw phy ${phy} set antenna ${config.txantenna} ${config.rxantenna}`);
+ 	}
+-	system(`iw phy ${phy} set distance ${config.distance}`);
++	if (!mwl || config.distance != 0)
++		system(`iw phy ${phy} set distance ${config.distance}`);
+ 	system(`iw phy ${phy} set txpower ${config.txpower}`);
+ 
+ 	if (config.frag)

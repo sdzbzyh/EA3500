@@ -48,6 +48,18 @@ int main(void) {
     p[3].bridge=2;
     assert(map(&sw,3)==BIT(5));
     assert(map(&sw,0)==(BIT(1)|BIT(2)|BIT(5)));
+    /* Enumerate standalone, join, leave, and reassignment for all LAN ports. */
+    for (int state=0; state<81; state++) {
+        int code=state;
+        for (int i=0; i<4; i++, code/=3) p[i].bridge=code%3;
+        for (int i=0; i<4; i++) {
+            unsigned expected=BIT(5);
+            for (int j=0; j<4; j++)
+                if (j!=i && p[i].bridge && p[i].bridge==p[j].bridge) expected |= BIT(j);
+            assert(map(&sw,i)==expected);
+        }
+        assert(map(&sw,4)==BIT(6));
+    }
     puts("PASS: CPU5/6 assignments, standalone WAN, LAN bridge, separate bridges, invalid topology");
 }
 '''

@@ -1,4 +1,4 @@
-name: EA3500 isolated dual GMAC lab (RAM only)
+name: EA3500 dual GMAC RAM + unvalidated NAND candidate
 on:
   push:
     branches: [arena/3a69045c-ea3500]

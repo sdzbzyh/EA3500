@@ -1,0 +1,39 @@
+--- a/drivers/net/wireless/marvell/mwl8k.c
++++ b/drivers/net/wireless/marvell/mwl8k.c
+@@ -1366,6 +1366,22 @@
+ 			rxq->head = 0;
+ 
+ 		rxq->rxd_count--;
++
++		/* A consumed descriptor must count towards the tasklet budget,
++		 * even when its band cannot be delivered to this wiphy.
++		 */
++		if (unlikely(status.band >= NUM_NL80211_BANDS ||
++			     !hw->wiphy->bands[status.band])) {
++			if (net_ratelimit())
++				wiphy_warn(hw->wiphy,
++					   "EA3500 RX invalid band=%u freq=%u ap=%d 2g=%d 5g=%d\n",
++					   status.band, status.freq, priv->ap_fw,
++					   !!hw->wiphy->bands[NL80211_BAND_2GHZ],
++					   !!hw->wiphy->bands[NL80211_BAND_5GHZ]);
++			dev_kfree_skb_any(skb);
++			processed++;
++			continue;
++		}
+ 
+ 		wh = &((struct mwl8k_dma_data *)skb->data)->wh;
+ 
+@@ -3019,8 +3035,11 @@
+ 	cmd->mode = cpu_to_le16(mask);
+ 
+ 	rc = mwl8k_post_cmd(hw, &cmd->header);
+-	wiphy_info(hw->wiphy, "EA3500 RF action=%d mode=%#x rc=%d\n",
+-		   antenna, mask, rc);
++	if (rc || antenna != MWL8K_RF_ANTENNA_TX2)
++		wiphy_info(hw->wiphy, "EA3500 RF action=%d mode=%#x rc=%d\n",
++			   antenna, mask, rc);
++	else
++		dev_info_once(wiphy_dev(hw->wiphy), "EA3500 TX2 accepted mode=%#x rc=0\n", mask);
+ 	kfree(cmd);
+ 
+ 	return rc;

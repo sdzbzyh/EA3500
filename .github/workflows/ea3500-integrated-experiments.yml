@@ -103,6 +103,10 @@ jobs:
         if: inputs.split
         working-directory: openwrt
         run: |
+          split="$GITHUB_WORKSPACE/firmware/openwrt-25.12/experimental/split"
+          patch --batch --fuzz=0 -p1 < "$split/wifi-defaults.patch"
+          install -Dm755 "$GITHUB_WORKSPACE/tools/ea3500_review.sh" files/usr/sbin/ea3500-review
+          cp "$split/953-mwl8k-rx-band.patch" package/kernel/mac80211/patches/mwl/
           install -Dm644 "$GITHUB_WORKSPACE/firmware/openwrt-25.12/experimental/split/950-ea3500-split.patch" \
             target/linux/kirkwood/patches-6.12/950-ea3500-split.patch
 
@@ -172,6 +176,9 @@ jobs:
           grep -aFq 'EA3500 2.4 GHz profile' "$module"
           grep -aFq 'EA3500 active firmware' "$module"
           grep -aFq 'EA3500 RF action=' "$module"
+          if [[ "${{ inputs.split }}" == true ]]; then
+            grep -aFq 'EA3500 RX invalid band=' "$module"
+          fi
           out=bin/targets/kirkwood/generic
           test -s "$out"/*ea3500*sysupgrade.bin
           cp .config "$out/ea3500-build.config"
@@ -202,7 +209,7 @@ jobs:
           kernel=$(find openwrt/build_dir -path '*/linux-6.12.*/net/dsa/dsa.o' -print -quit)
           grep -aFq 'EA3500 split: LAN CPU5' "$kernel"
           tree=${kernel%/net/dsa/dsa.o}
-          grep -aFq 'EA3500 map p' "$tree/drivers/net/dsa/mv88e6xxx/chip.o"
+          grep -aFq 'mismatch requested='  "$tree/drivers/net/dsa/mv88e6xxx/chip.o"
           mkdir lab
           rx=$(find openwrt/build_dir -path '*/backports-*/net/mac80211/rx.c' -print -quit)
           test -s "$rx"
@@ -226,6 +233,29 @@ jobs:
         with:
           name: ea3500-split-RAM-ONLY-${{ github.sha }}
           path: lab/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Validate NAND sysupgrade structure separately (not approved for flashing)
+        if: inputs.split
+        run: |
+          set -euo pipefail
+          out=openwrt/bin/targets/kirkwood/generic
+          imgs=("$out"/*ea3500*sysupgrade.bin)
+          test "${#imgs[@]}" = 1
+          mkdir nand-review
+          python3 firmware/openwrt-25.12/experimental/split/check_nand.py "${imgs[0]}" | tee nand-review/layout.txt
+          cp "${imgs[0]}" "$out"/*ea3500*manifest "$out/ea3500-build.config" feed-revisions.txt nand-review/
+          cd nand-review
+          echo '未验收，禁止直接刷写。非 RAM 镜像。须先验证二层隔离、分区布局、恢复路径和设备升级兼容性。' > README.txt
+          sha256sum * > SHA256SUMS
+
+      - name: Archive unvalidated NAND candidate separately
+        if: inputs.split
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ea3500-NAND-UNVALIDATED-DO-NOT-FLASH-${{ github.sha }}
+          path: nand-review/
           if-no-files-found: error
           retention-days: 14
 

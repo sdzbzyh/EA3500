@@ -50,7 +50,7 @@
  	return dsa_tree_setup_default_cpu(dst);
 --- a/drivers/net/dsa/mv88e6xxx/chip.c
 +++ b/drivers/net/dsa/mv88e6xxx/chip.c
-@@ -1590,6 +1590,20 @@
+@@ -1590,6 +1590,25 @@
  	/* Frames from DSA links and CPU ports can egress any local port */
  	if (dp->type == DSA_PORT_TYPE_CPU || dp->type == DSA_PORT_TYPE_DSA)
  		return mv88e6xxx_port_mask(chip);
@@ -59,6 +59,11 @@
 +	 * virtual bridge entries or expose bridged broadcasts to both CPUs.
 +	 */
 +	if (dev == ds->index && dsa_port_is_user(dp) && dp->cpu_dp &&
++	    ds->num_ports == 7 && dp->cpu_dp->ds == ds &&
++	    dsa_to_port(ds, 4) && dsa_to_port(ds, 6) &&
++	    dsa_to_port(ds, 0) && dsa_to_port(ds, 5) &&
++	    dsa_to_port(ds, 4)->cpu_dp == dsa_to_port(ds, 6) &&
++	    dsa_to_port(ds, 0)->cpu_dp == dsa_to_port(ds, 5) &&
 +	    chip->info->prod_num == MV88E6XXX_PORT_SWITCH_ID_PROD_6171 &&
 +	    of_machine_is_compatible("linksys,ea3500")) {
 +		pvlan = BIT(dsa_upstream_port(ds, port));
@@ -71,7 +76,7 @@
  
  	pvlan = 0;
  
-@@ -1615,11 +1629,27 @@
+@@ -1615,11 +1634,30 @@
  static int mv88e6xxx_port_vlan_map(struct mv88e6xxx_chip *chip, int port)
  {
  	u16 output_ports = mv88e6xxx_port_vlan(chip, chip->ds->index, port);
@@ -93,14 +98,17 @@
 +		dev_warn(chip->dev, "EA3500 map p%d read error %d\n", port, err);
 +	} else {
 +		reg &= mv88e6xxx_port_mask(chip);
-+		dev_info(chip->dev, "EA3500 map p%d requested=0x%02x read=0x%02x\n",
++		if (reg != output_ports)
++			dev_warn(chip->dev, "EA3500 map p%d mismatch requested=0x%02x read=0x%02x\n",
++				 port, output_ports, reg);
++		dev_dbg(chip->dev, "EA3500 map p%d requested=0x%02x read=0x%02x\n",
 +			 port, output_ports, reg);
 +	}
 +	return 0;
  }
  
  static void mv88e6xxx_port_stp_state_set(struct dsa_switch *ds, int port,
-@@ -4061,6 +4091,18 @@
+@@ -4061,6 +4099,18 @@
  		err = mv88e6xxx_setup_port(chip, i);
  		if (err)
  			goto unlock;

@@ -228,7 +228,8 @@ def main() -> int:
             target = tree / "drivers" / "net" / "wireless" / "marvell" / "mwl8k.c"
             target.parent.mkdir(parents=True)
             shutil.copy2(args.mwl8k_source, target)
-            for patch_text in (mwl8k_patch, ea3500_patch):
+            for patch_text in (mwl8k_patch, ea3500_patch,
+                               (BASE / "experimental/split/953-mwl8k-rx-band.patch").read_text()):
                 result = subprocess.run(
                     ["patch", "--batch", "--fuzz=0", "-p1", "-d", str(tree)],
                     input=patch_text, text=True, capture_output=True, check=False,
@@ -237,6 +238,11 @@ def main() -> int:
                     raise AssertionError("ordered MWL8K patch apply failed:\\n" +
                                          result.stdout + result.stderr)
             source = target.read_text()
+            rx = source.split("static int rxq_process(", 1)[1].split("return processed;", 1)[0]
+            require(rx.index("rxq->rxd_count--") < rx.index("status.band >= NUM_NL80211_BANDS")
+                    < rx.index("!hw->wiphy->bands[status.band]") < rx.index("dev_kfree_skb_any(skb)")
+                    < rx.index("processed++") < rx.index("continue;") < rx.index("ieee80211_rx_irqsafe"),
+                    "invalid RX must consume descriptor, free skb and charge budget before delivery")
             require(source.index("priv->active_fw_caps = caps;") < source.index("if (priv->caps)"),
                     "active capabilities must refresh before the registration guard")
             for start, end, marker in [
