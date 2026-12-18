@@ -47,6 +47,7 @@ jobs:
             firmware/openwrt-25.12/experimental/mwl8k-cap-derived-antennas.patch
             firmware/openwrt-25.12/experimental/mwl8k-ea3500-2tx-profile.patch
             firmware/openwrt-25.12/experimental/split
+            tools/ea3500_review.sh
           sparse-checkout-cone-mode: false
 
       - name: Install OpenWrt host dependencies
@@ -104,6 +105,7 @@ jobs:
         working-directory: openwrt
         run: |
           split="$GITHUB_WORKSPACE/firmware/openwrt-25.12/experimental/split"
+          sh -n "$GITHUB_WORKSPACE/tools/ea3500_review.sh"
           patch --batch --fuzz=0 -p1 < "$split/wifi-defaults.patch"
           install -Dm755 "$GITHUB_WORKSPACE/tools/ea3500_review.sh" files/usr/sbin/ea3500-review
           cp "$split/953-mwl8k-rx-band.patch" package/kernel/mac80211/patches/mwl/

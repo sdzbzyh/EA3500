@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/ea3500-split.yml
       - firmware/openwrt-25.12/experimental/split/**
+      - tools/ea3500_review.sh
   workflow_dispatch:
 permissions:
   contents: read
