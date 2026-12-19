@@ -1,12 +1,12 @@
 #!/bin/sh
 # 只读，不输出完整日志、IP、MAC、密钥、设备标识或环境变量。
 ea3500-version
-ea3500-lab snapshot
+ea3500-lab ports || exit 1
 for dev in eth0 eth1 ethernet1 ethernet2 ethernet3 ethernet4 internet; do
     p=/sys/class/net/$dev
     printf '%s iflink speed duplex phy: ' "$dev"
     for f in iflink speed duplex phydev/phy_id; do
-        n=$(cat "$p/$f" 2>/dev/null) || n=NA
+        read -r n 2>/dev/null < "$p/$f" || n=NA
         printf '%s ' "$n"
     done
     echo
@@ -37,3 +37,18 @@ for path in /sys/class/leds/audi:green:power/brightness /sys/bus/usb/devices/*/s
 done
 awk '/mv643xx|mdio-bus|eth[01]|mwl8k|ehci/ {print "IRQ",$1,$2,$NF}' /proc/interrupts
 awk 'NR>2 {gsub(":","",$1); if ($1 ~ /^(eth[01]|ethernet[1-4]|internet|phy[01]-ap0)$/) print $1,"RX/TX packets",$3,$11}' /proc/net/dev
+# 只导出信道、带宽、功率和数字计数，不返回 SSID、地址或原始日志。
+iw dev 2>/dev/null | awk '
+    $1=="Interface" {dev=$2; ch=width="-"}
+    $1=="channel" && $4=="MHz)," && $5=="width:" {ch=$2; width=$6}
+    $1=="txpower" && dev ~ /^phy[01]-ap0$/ && $2 ~ /^[0-9.]+$/ {print "Radio",dev,ch,width,$2}'
+dmesg | awk '
+    /phy[01]: EA3500 (AP queues|TX BA|RX invalid)/ {
+        p=($0 ~ /phy0:/ ? 0 : 1)
+        for(i=1;i<=NF;i++) if ($i ~ /^(ampdu|ok|fail|count)=[0-9]+$/) {
+            split($i,a,"="); v[p,a[1]]=a[2]
+        }
+    }
+    END {for(p=0;p<2;p++) for(k in v) {
+        split(k,a,SUBSEP); if(a[1]==p) print "WifiStat phy" p "-ap0",a[2],v[k]
+    }}'

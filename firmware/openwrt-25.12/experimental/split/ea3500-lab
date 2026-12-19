@@ -16,10 +16,13 @@ health() {
     awk '/^(MemAvailable|SUnreclaim|SwapFree):/{print $1,$2}' /proc/meminfo
     awk '/^(pswpin|pswpout|pgscan_direct|allocstall_normal|oom_kill) /{print}' /proc/vmstat
     cat /sys/block/zram0/mm_stat
-    for p in ethernet2 internet eth0 eth1; do
+    for p in ${1:-ethernet2 internet eth0 eth1}; do
         printf '%s' "$p"
         for f in carrier carrier_down_count statistics/rx_errors statistics/tx_errors statistics/rx_dropped statistics/tx_dropped; do
-            n=$(value "$p" "$f")
+            if ! read -r n < "$net/$p/$f"; then
+                [ -n "${1:-}" ] && [ "$f" = carrier ] || fail "$p $f"
+                n=NA
+            fi
             printf ' %s' "$n"
         done
         echo
@@ -70,7 +73,8 @@ bridge_cycle() {
 [ "$(cat /tmp/sysinfo/board_name)" = linksys,ea3500 ] || fail 'board'
 case ${1:-snapshot} in
     snapshot) health ;;
+    ports) health 'ethernet1 ethernet2 ethernet3 ethernet4 internet eth0 eth1' ;;
     watch-24h) watch_day ;;
     isolated-ram-cycle-lan4) bridge_cycle ;;
-    *) fail 'snapshot | watch-24h | isolated-ram-cycle-lan4' ;;
+    *) fail 'snapshot | ports | watch-24h | isolated-ram-cycle-lan4' ;;
 esac

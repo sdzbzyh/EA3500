@@ -64,4 +64,6 @@ for caps, tx in [(0x2fef6bb9,5),(0x2fefebbc,7)]:
 if len(sys.argv)==5:
     mac = Path(sys.argv[4]).read_text()
     assert 'if (!ieee80211_hw_check(&local->hw, TX_AMSDU))\n\t\treturn false;' in mac
+    assert 'frag_tail = &skb_shinfo(head)->frag_list;' in mac and '*frag_tail = skb;' in mac
+    assert 'dma_map_single(&priv->pdev->dev, skb->data, skb->len,' in mwl
     print('PASS: HT masks, per-TID AMPDU gate, mac80211 TX_AMSDU prerequisite')

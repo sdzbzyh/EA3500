@@ -238,6 +238,13 @@ def main() -> int:
                     raise AssertionError("ordered MWL8K patch apply failed:\\n" +
                                          result.stdout + result.stderr)
             source = target.read_text()
+            ba = source.split("rc = mwl8k_create_ba(hw, stream, buf_size, vif);", 1)[1]
+            require(ba.index("spin_lock(&priv->stream_lock)") < ba.index("priv->ea_ba_fail++")
+                    < ba.index("priv->ea_ba_ok++") < ba.index("net_ratelimit()")
+                    < ba.index("EA3500 TX BA") < ba.index("stream->state = AMPDU_STREAM_ACTIVE"),
+                    "BA outcome must be counted under stream lock before logging")
+            require(source.index("priv->num_ampdu_queues = MWL8K_MAX_AMPDU_QUEUES")
+                    < source.index("EA3500 AP queues"), "log bounded AMPDU queue count")
             rx = source.split("static int rxq_process(", 1)[1].split("return processed;", 1)[0]
             require(rx.index("priv->ea_bad_rx++") < rx.index("net_ratelimit()") and
                     "READ_ONCE(priv->sw_scan_start)" in rx and

@@ -1,15 +1,16 @@
 --- a/drivers/net/wireless/marvell/mwl8k.c
 +++ b/drivers/net/wireless/marvell/mwl8k.c
-@@ -250,6 +250,8 @@
+@@ -250,6 +250,9 @@
  	struct mwl8k_tx_queue txq[MWL8K_MAX_TX_QUEUES];
  	u32 txq_offset[MWL8K_MAX_TX_QUEUES];
  
++	u32 ea_ba_ok, ea_ba_fail; /* TX operational callbacks, stream_lock */
 +	u32 ea_bad_rx; /* serialized RX tasklet, independent of printk limits */
 +	u16 ea_last_mhz; /* last successful channel command, not measured RF */
  	bool radio_on;
  	bool radio_short_preamble;
  	bool sniffer_enabled;
-@@ -1366,6 +1368,26 @@
+@@ -1366,6 +1369,26 @@
  			rxq->head = 0;
  
  		rxq->rxd_count--;
@@ -36,7 +37,16 @@
  
  		wh = &((struct mwl8k_dma_data *)skb->data)->wh;
  
-@@ -3019,8 +3041,11 @@
+@@ -2637,6 +2660,8 @@
+ 				   MWL8K_MAX_AMPDU_QUEUES);
+ 			priv->num_ampdu_queues = MWL8K_MAX_AMPDU_QUEUES;
+ 		}
++		wiphy_info(hw->wiphy, "EA3500 AP queues wmm=%u ampdu=%u\n",
++			   MWL8K_TX_WMM_QUEUES, priv->num_ampdu_queues);
+ 		off = le32_to_cpu(cmd->rxwrptr) & 0xffff;
+ 		iowrite32(priv->rxq[0].rxd_dma, priv->sram + off);
+ 
+@@ -3019,8 +3044,11 @@
  	cmd->mode = cpu_to_le16(mask);
  
  	rc = mwl8k_post_cmd(hw, &cmd->header);
@@ -50,7 +60,7 @@
  	kfree(cmd);
  
  	return rc;
-@@ -3330,6 +3355,8 @@
+@@ -3330,6 +3358,8 @@
  	}
  
  	rc = mwl8k_post_cmd(hw, &cmd->header);
@@ -59,3 +69,18 @@
  	kfree(cmd);
  
  	return rc;
+@@ -5689,6 +5719,14 @@
+ 		spin_unlock(&priv->stream_lock);
+ 		rc = mwl8k_create_ba(hw, stream, buf_size, vif);
+ 		spin_lock(&priv->stream_lock);
++		if (rc)
++			priv->ea_ba_fail++;
++		else
++			priv->ea_ba_ok++;
++		if (net_ratelimit())
++			wiphy_info(hw->wiphy,
++				   "EA3500 TX BA ok=%u fail=%u tid=%u window=%u rc=%d\n",
++				   priv->ea_ba_ok, priv->ea_ba_fail, tid, buf_size, rc);
+ 		if (!rc)
+ 			stream->state = AMPDU_STREAM_ACTIVE;
+ 		else {
