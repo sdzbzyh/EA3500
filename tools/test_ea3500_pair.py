@@ -53,3 +53,18 @@ with tempfile.TemporaryDirectory() as tmp:
     reject(pair,ram,{**nand,'build':b'other'},'1')
     reject(pair,ram,{**nand,'factory.bin':b'x'},'1')
 print('PASS: synthetic paired archives and mismatches')
+
+from ea3500_release_check import validate, select, PREFIXES
+sha = '1'*40
+info = dict(id=1, head_sha=sha, path='.github/workflows/ea3500-split.yml',
+            event='push', status='completed', conclusion='success')
+validate(1,sha,info)
+for bad in [dict(status='pending'),dict(conclusion='failure'),dict(path='other'),dict(head_sha='2'*40)]:
+    reject(validate,1,sha,{**info,**bad})
+artifacts = [dict(name=p+sha,expired=False,size_in_bytes=123,digest='sha256:'+sha+'0'*24,id=i+1)
+             for i,p in enumerate(PREFIXES)]
+response = dict(total_count=2,artifacts=artifacts[::-1])
+assert select(response,sha)==artifacts
+for bad in [dict(expired=True),dict(digest=''),dict(size_in_bytes=0),dict(name=artifacts[1]['name'])]:
+    reject(select,dict(total_count=2,artifacts=[{**artifacts[0],**bad},artifacts[1]]),sha)
+print('PASS: Actions source, state, identity, ordering, expiry and artifact metadata')
