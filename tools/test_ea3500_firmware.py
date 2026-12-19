@@ -239,6 +239,10 @@ def main() -> int:
                                          result.stdout + result.stderr)
             source = target.read_text()
             rx = source.split("static int rxq_process(", 1)[1].split("return processed;", 1)[0]
+            require(rx.index("priv->ea_bad_rx++") < rx.index("net_ratelimit()") and
+                    "READ_ONCE(priv->sw_scan_start)" in rx and
+                    "WRITE_ONCE(priv->ea_last_mhz, channel->center_freq)" in source,
+                    "RX evidence must count before log throttling and retain channel context")
             require(rx.index("rxq->rxd_count--") < rx.index("status.band >= NUM_NL80211_BANDS")
                     < rx.index("!hw->wiphy->bands[status.band]") < rx.index("dev_kfree_skb_any(skb)")
                     < rx.index("processed++") < rx.index("continue;") < rx.index("ieee80211_rx_irqsafe"),
