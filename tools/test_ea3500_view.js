@@ -20,3 +20,25 @@ assert.ok(extra.children[1].children[0].text.endsWith('<test>'));
 assert.equal(page.render({code:1}).tag,'p');
 assert.equal(page.handleSaveApply,null);
 console.log('PASS: LuCI view mock, summary, counters, inert text and failure');
+
+// #50473305650 RAM 实测关键行：截图中旧视图将三个 LAN 和 Radio 行留在详情。
+const replay = page.render({code:0, stdout:`ethernet1 0 0 0 0 0 4
+ethernet2 1 0 0 0 20 0
+ethernet3 0 0 0 0 0 0
+ethernet4 0 0 0 0 0 0
+internet 1 0 0 0 0 0
+eth0 1 1 0 0 0 0
+eth1 1 0 0 0 0 0
+ethernet2 iflink speed duplex phy: 2 1000 full NA
+internet iflink speed duplex phy: 3 1000 full NA
+Radio phy1-ap0 36 40 18.00
+Radio phy0-ap0 1 20 18.00
+WifiStat phy0-ap0 ampdu 2
+WifiStat phy1-ap0 ampdu 2`});
+const rows = replay.children[2].children;
+assert.equal(rows.length,8);
+for (const i of [2,5]) assert.equal(rows[i].children[2].children[0].text,'1000 全双工');
+const aps = replay.children[5].children.slice(1);
+assert.equal(aps.length,2);
+for (const ap of aps) assert.equal(ap.children[4].children[0].text,'2');
+console.log('PASS: #50473305650 seven ports and both AP queue counts');
