@@ -110,6 +110,7 @@ jobs:
       - name: Install isolated EA3500 static dual-GMAC experiment
         if: inputs.split
         working-directory: openwrt
+          trap 'echo "::error::split installation failed at shell line $LINENO: $BASH_COMMAND"' ERR
         run: |
           split="$GITHUB_WORKSPACE/firmware/openwrt-25.12/experimental/split"
           sh -n "$GITHUB_WORKSPACE/tools/ea3500_review.sh"
