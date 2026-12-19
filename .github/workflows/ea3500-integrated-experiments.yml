@@ -50,6 +50,11 @@ jobs:
             tools/ea3500_review.sh
             tools/ea3500_slot_review.sh
             tools/test_ea3500_upgrade.py
+            tools/test_ea3500_runtime.py
+            tools/test_ea3500_view.js
+            tools/test_ea3500_compat.py
+            tools/ea3500_preflight_compat.sh
+            tools/test_ram_image.py
           sparse-checkout-cone-mode: false
 
       - name: Install OpenWrt host dependencies
@@ -110,7 +115,14 @@ jobs:
           sh -n "$GITHUB_WORKSPACE/tools/ea3500_review.sh"
           patch --batch --fuzz=0 -p1 < "$split/wifi-defaults.patch"
           patch --batch --fuzz=0 -p1 < "$split/boot-guard.patch"
-          python3 "$GITHUB_WORKSPACE/tools/test_ea3500_upgrade.py"
+          python3 -B "$GITHUB_WORKSPACE/tools/test_ea3500_upgrade.py"
+          python3 -B "$GITHUB_WORKSPACE/tools/test_ea3500_compat.py"
+          python3 -B "$GITHUB_WORKSPACE/tools/test_ram_image.py"
+          python3 -B "$GITHUB_WORKSPACE/tools/test_ea3500_runtime.py" feeds/luci/modules/luci-base/ucode/zoneinfo.uc
+          python3 -B "$split/stage.py"
+          node --check files/www/luci-static/resources/view/ea3500.js
+          node "$GITHUB_WORKSPACE/tools/test_ea3500_view.js" files/www/luci-static/resources/view/ea3500.js
+          sh -n files/etc/hotplug.d/ntp/95-ea3500-timezone
           install -Dm755 "$GITHUB_WORKSPACE/tools/ea3500_slot_review.sh" files/usr/sbin/ea3500-slot-review
           install -Dm755 "$split/ea3500-lab" files/usr/sbin/ea3500-lab
           install -Dm644 "$split/upgrade-ea3500.sh" files/lib/upgrade/ea3500.sh
@@ -139,9 +151,15 @@ jobs:
           echo CONFIG_PACKAGE_kmod-nft-offload=y >> .config
           if [[ "${{ inputs.split }}" == true ]]; then
             echo CONFIG_TARGET_ROOTFS_INITRAMFS=y >> .config
+            for pkg in ethtool ca-bundle uclient-fetch; do
+              echo "CONFIG_PACKAGE_$pkg=y" >> .config
+            done
           fi
           make defconfig
           grep -qx CONFIG_PACKAGE_kmod-nft-offload=y .config
+          if [[ "${{ inputs.split }}" == true ]]; then
+            grep -Eq '^CONFIG_PACKAGE_libustream-(mbedtls|openssl|wolfssl)=y' .config
+          fi
           for symbol in \
             CONFIG_TARGET_kirkwood_generic_DEVICE_linksys_ea3500 \
             CONFIG_PACKAGE_kmod-mwl8k \
@@ -206,6 +224,11 @@ jobs:
           for pkg in kmod-nft-offload kmod-mwl8k kmod-usb-storage kmod-fs-ext4 apk-mbedtls luci-app-package-manager luci-i18n-base-zh-cn ip-bridge mwl8k-firmware kmod-zram zram-swap; do
             grep -q "^${pkg} -" "${manifests[0]}" || { echo "Missing package in manifest: $pkg" >&2; exit 1; }
           done
+          if [[ "${{ inputs.split }}" == true ]]; then
+            for pkg in ethtool ca-bundle uclient-fetch; do
+              grep -q "^$pkg -" "${manifests[0]}"
+            done
+          fi
           printf '%s\n' "${images[@]}"
           (
             cd "$out"
@@ -232,7 +255,7 @@ jobs:
           test "${#images[@]}" = 1
           python3 firmware/openwrt-25.12/experimental/split/ram_image.py \
             "${images[0]}" lab/ea3500-ram16.uImage | tee lab/layout.txt
-          cp "$out/ea3500-build.config" feed-revisions.txt lab/
+          cp "$out/ea3500-build.config" feed-revisions.txt openwrt/files/usr/share/ea3500/build "$out"/*ea3500*manifest lab/
           cd lab
           echo '仅限串口/TFTP 内存启动，禁止刷写。LAN CPU5，WAN CPU6，未验证隔离性。' > README.txt
           sha256sum * > SHA256SUMS
@@ -256,6 +279,7 @@ jobs:
           mkdir nand-review
           python3 firmware/openwrt-25.12/experimental/split/check_nand.py "${imgs[0]}" | tee nand-review/layout.txt
           cp "${imgs[0]}" "$out"/*ea3500*manifest "$out/ea3500-build.config" feed-revisions.txt nand-review/
+          cp openwrt/files/usr/share/ea3500/build nand-review/
           cd nand-review
           echo '未验收，禁止直接刷写。非 RAM 镜像。须先验证二层隔离、分区布局、恢复路径和设备升级兼容性。' > README.txt
           sha256sum * > SHA256SUMS

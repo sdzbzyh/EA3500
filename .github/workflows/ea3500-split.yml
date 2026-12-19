@@ -8,6 +8,12 @@ on:
       - tools/ea3500_review.sh
       - tools/ea3500_slot_review.sh
       - tools/test_ea3500_upgrade.py
+      - tools/test_ea3500_runtime.py
+      - tools/test_ea3500_view.js
+      - tools/test_ea3500_compat.py
+      - tools/ea3500_preflight_compat.sh
+      - tools/test_ram_image.py
+      - .github/workflows/ea3500-integrated-experiments.yml
   workflow_dispatch:
 permissions:
   contents: read

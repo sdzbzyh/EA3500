@@ -1,0 +1,39 @@
+#!/bin/sh
+# 只读，不输出完整日志、IP、MAC、密钥、设备标识或环境变量。
+ea3500-version
+ea3500-lab snapshot
+for dev in eth0 eth1 ethernet1 ethernet2 ethernet3 ethernet4 internet; do
+    p=/sys/class/net/$dev
+    printf '%s iflink speed duplex phy: ' "$dev"
+    for f in iflink speed duplex phydev/phy_id; do
+        n=$(cat "$p/$f" 2>/dev/null) || n=NA
+        printf '%s ' "$n"
+    done
+    echo
+    case "$dev" in eth0|eth1)
+        ls "$p/queues/"
+        if command -v ethtool >/dev/null; then
+            ethtool -k "$dev" 2>/dev/null | grep -E '^(rx-check|tx-check|scatter|tcp-seg|generic-|large-receive)'
+            ethtool -g "$dev" 2>/dev/null
+            ethtool -c "$dev" 2>/dev/null | grep -E '^(rx|tx)-usecs:'
+        fi ;;
+    esac
+done
+awk '/^(MemAvailable|SUnreclaim|Slab|Shmem|SwapCached):/' /proc/meminfo
+if [ -r /proc/slabinfo ]; then
+    echo 'Slab object bytes (estimated), top 10:'
+    awk 'NR>2 && $4+0 {print $3*$4, $1}' /proc/slabinfo | sort -rn | head -n 10
+fi
+for file in /proc/sys/net/netfilter/nf_conntrack_count /proc/sys/net/netfilter/nf_conntrack_max /proc/sys/vm/min_free_kbytes /proc/sys/vm/swappiness; do
+    [ ! -r "$file" ] || echo "${file##*/}: $(cat "$file")"
+done
+for p in /sys/class/ubi/ubi0/bad_peb_count /sys/class/ubi/ubi0/max_ec /sys/class/ubi/ubi0/reserved_for_bad; do
+    [ ! -r "$p" ] || echo "${p##*/}: $(cat "$p")"
+done
+printf 'Timezone: %s\n' "$(uci -q get 'system.@system[0].zonename' || echo UTC)"
+printf 'Auto timezone: %s\n' "$(uci -q get 'system.@system[0].ea3500_auto_tz' || echo default)"
+for path in /sys/class/leds/audi:green:power/brightness /sys/bus/usb/devices/*/speed; do
+    [ ! -r "$path" ] || echo "$path: $(cat "$path")"
+done
+awk '/mv643xx|eth[01]|mwl8k|ehci/ {print "IRQ",$1,$2,$NF}' /proc/interrupts
+awk 'NR>2 {gsub(":","",$1); if ($1 ~ /^(eth[01]|ethernet[1-4]|internet|phy[01]-ap0)$/) print $1,"RX/TX packets",$3,$11}' /proc/net/dev

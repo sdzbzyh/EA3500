@@ -1,0 +1,9 @@
+{
+  "ea3500-status": {
+    "description": "EA3500 read-only diagnostics",
+    "read": {
+      "ubus": {"file": ["exec"]},
+      "file": {"/usr/sbin/ea3500-diagnostics": ["exec"]}
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "admin/status/ea3500": {
+    "title": "EA3500",
+    "order": 15,
+    "action": {"type": "view", "path": "ea3500"},
+    "depends": {"acl": ["ea3500-status"]}
+  }
+}

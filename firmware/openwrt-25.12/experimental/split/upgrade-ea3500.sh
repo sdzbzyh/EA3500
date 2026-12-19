@@ -10,7 +10,11 @@ ea3500_validate_tar() {
         {n[substr($0,length(d)+1)]++}
         END {if (bad || NR!=4 || n["CONTROL"]!=1 || n["kernel"]!=1 || n["root"]!=1) exit 1; print d}') || return 1
     [ -n "$dir" ] || return 1
-    [ "$(tar xOf "$1" "${dir}CONTROL" | wc -c)" -gt 0 ] || return 1
+    local control board
+    board=${dir#sysupgrade-}
+    control=$(tar xOf "$1" "${dir}CONTROL" | wc -c)
+    [ "$control" -gt 0 ] && [ "$control" -le 4096 ] || return 1
+    [ "$(tar xOf "$1" "${dir}CONTROL")" = "BOARD=${board%/}" ] || return 1
     kernel=$(tar xOf "$1" "${dir}kernel" | wc -c)
     root=$(tar xOf "$1" "${dir}root" | wc -c)
     [ "$kernel" -gt 64 ] && [ "$kernel" -le 4194304 ] &&
@@ -46,6 +50,8 @@ ea3500_write_inactive() {
     case "$next:$(find_mtd_index "$CI_UBIPART")" in 1:4|2:6) ;; *) return 1 ;; esac
     command -v sha256sum >/dev/null && command -v head >/dev/null || return 1
     [ -z "${CI_ROOT_UBIPART:-}${CI_DATA_UBIPART:-}${CI_SKIP_KERNEL_MTD:-}" ] || return 1
+    [ "$(printf check | head -c 2)" = ch ] || return 1
+    [ "$(printf test | sha256sum | cut -d ' ' -f1)" = 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08 ] || return 1
     nand_upgrade_tar "$1" || return 1
     ubi=$(nand_find_ubi "$CI_UBIPART") || return 1
     vol=$(nand_find_volume "$ubi" "$CI_ROOTPART") || return 1

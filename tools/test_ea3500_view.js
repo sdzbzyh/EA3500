@@ -1,0 +1,20 @@
+// 主机模拟 LuCI 视图接口，检查只读命令、字段分组和纯文本输出。
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const source = fs.readFileSync(process.argv[2], 'utf8');
+const load = new Function('view','fs','document','E',source);
+const page = load({extend: options => options}, {exec: (name, args) => {
+    assert.equal(name, '/usr/sbin/ea3500-diagnostics');
+    assert.deepEqual(args, []);
+    return {code:0, stdout:'GITHUB_RUN_ID: 501\nMemAvailable: 14560\ninternet 1 0 0 0 1 0\neth1 0 1 0 0 0 0\n<test>\n'};
+}}, {createTextNode: text => ({text})}, (tag, attrs, children) => ({tag, children}));
+const tree = page.render(page.load());
+const [, , ports, summary, extra] = tree.children;
+assert.equal(ports.children.length, 3);
+assert.equal(ports.children[1].children[1].children[0].text,'已连接');
+assert.equal(ports.children[2].children[1].children[0].text,'无载波');
+assert.equal(summary.children[2].children[1].children[0].text,'14560');
+assert.equal(extra.children[1].children[0].text,'<test>');
+assert.equal(page.render({code:1}).tag,'p');
+assert.equal(page.handleSaveApply,null);
+console.log('PASS: LuCI view mock, summary, counters, inert text and failure');

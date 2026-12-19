@@ -42,7 +42,8 @@ with TemporaryDirectory() as tmp:
     (t/'nandboot').write_text('nand read.e 0x2000000 0x200000 0x400000;')
     (t/'altnandboot').write_text('nand read.e 0x2000000 0x1600000 0x400000;')
     (t/'test.sh').write_text(source+mock)
-    for fault in ('ok','quoted','mismatch','suffix','write','corrupt','restore','commit','slot','extra'):
+    for fault in ('ok','quoted','mismatch','suffix','write','corrupt','restore','commit','slot','badboard','extra'):
+        (d/'CONTROL').write_text('BOARD=other' if fault=='badboard' else 'BOARD=linksys_ea3500\n')
         if fault == 'extra':
             (d/'extra').touch()
         subprocess.run(['tar','cf','image.tar',d.name],cwd=t,check=True)
@@ -61,7 +62,7 @@ with TemporaryDirectory() as tmp:
                 log = (t/'log').read_text().splitlines()
                 assert (p.returncode==0)==ok, (shell,fault,log)
                 assert ('commit' in log)==(ok or fault=='commit'), log
-                assert (not log)==(fault in ('extra','slot','mismatch','suffix')), log
+                assert (not log)==(fault in ('extra','slot','mismatch','suffix','badboard')), log
                 if log:
                     assert log[0]==f'kernel{3-part} rootfs{3-part}'
                 if ok:

@@ -1,0 +1,55 @@
+#!/bin/sh
+# 一次性定位。只接受本机 LuCI 时区表中的完整名字，绝不执行远端内容。
+set -eu
+export LC_ALL=C
+umask 077
+state=/var/run/ea3500-tz
+table=/usr/share/ea3500/zones
+sys='system.@system[0]'
+get() { uci -q get "$sys.$1" || :; }
+eligible() {
+    changes=$(uci changes system) || return 1
+    [ -z "$changes" ] || return 1
+    case "$(get ea3500_auto_tz)" in
+        1) return 0 ;;
+        '') ;;
+        *) return 1 ;;
+    esac
+    case "$(get zonename):$(get timezone)" in
+        :|:UTC|:UTC0|:GMT0|UTC:UTC|UTC:UTC0|UTC:GMT0|UTC:) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+[ "$(cat /tmp/sysinfo/board_name)" = linksys,ea3500 ] || exit 1
+eligible || exit 0
+[ -s "$table" ] || exit 1
+mkdir "$state.lock" 2>/dev/null || exit 0
+trap 'rm -rf "$state.lock"' EXIT
+trap 'exit 1' INT TERM HUP
+# 每次启动最多三次请求，失败后等下次 NTP 事件，至少间隔十分钟。
+read -r now rest < /proc/uptime
+now=${now%.*}
+count=0
+if [ -s "$state.tries" ]; then
+    read -r count last < "$state.tries"
+    [ "$count" -lt 3 ] && [ "$((now-last))" -ge 600 ] || exit 0
+fi
+printf '%s %s\n' "$((count+1))" "$now" > "$state.tries"
+reply=$state.lock/reply
+(ulimit -f 2 && exec uclient-fetch -q -T 8 -O "$reply" https://ipapi.co/timezone/) || exit 1
+# 空行、多行、控制字符、未知时区全部拒绝。
+zone=$(awk 'NR!=1 || length>80 || !/^[A-Za-z][A-Za-z0-9_+\/-]*$/ {exit 1} {print}' "$reply") || exit 1
+[ -n "$zone" ] || exit 1
+rule=$(awk -F '\t' -v z="$zone" '$1==z {print $2; exit}' "$table")
+[ -n "$rule" ] || exit 1
+eligible || exit 0
+# 私有 delta 目录，避免顺带提交 LuCI 暂存配置。
+stage=$state.lock/delta
+mkdir "$stage"
+uci -P "$stage" set "$sys.zonename=$zone"
+uci -P "$stage" set "$sys.timezone=$rule"
+uci -P "$stage" set "$sys.ea3500_auto_tz=done"
+eligible || exit 0
+uci -P "$stage" commit system
+/etc/init.d/system reload
+logger -t ea3500-timezone '时区已自动设置；后续以手动配置为准'

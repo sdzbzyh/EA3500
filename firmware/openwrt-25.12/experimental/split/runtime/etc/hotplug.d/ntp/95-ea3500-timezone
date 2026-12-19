@@ -1,0 +1,7 @@
+# 仅在 ntpd 成功选源后异步触发，不阻塞 WAN / hotplug。
+case "$ACTION" in
+    step|stratum|periodic)
+        [ "${stratum:-16}" -lt 16 ] 2>/dev/null &&
+            /usr/sbin/ea3500-timezone </dev/null >/dev/null 2>&1 &
+        ;;
+esac

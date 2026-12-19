@@ -1,0 +1,8 @@
+#!/bin/sh
+cat /usr/share/ea3500/build
+printf 'Kernel: %s\n' "$(uname -r)"
+case "$(cat /sys/class/ubi/ubi0/mtd_num 2>/dev/null)" in
+    4) echo 'UBI0: mtd4' ;;
+    6) echo 'UBI0: mtd6' ;;
+    *) echo 'UBI0: unavailable' ;;
+esac

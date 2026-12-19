@@ -37,15 +37,25 @@ from check_nand import verify
 
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp) / 'sysupgrade.bin'
-    for kernel in (sample(4096), relocate(sample(4096)), src):
+    for case in ('normal', 'ram', 'large', 'mixed', 'board', 'duplicate', 'missing-dir'):
+        kernel = {'ram': relocate(sample(4096)), 'large': src}.get(case, sample(4096))
         with tarfile.open(path, 'w') as tar:
-            for name, data in [('CONTROL', b'BOARD=linksys_ea3500\n'), ('kernel', kernel), ('root', b'hsqs')]:
-                item = tarfile.TarInfo('sysupgrade-linksys_ea3500/' + name)
+            folder = tarfile.TarInfo('sysupgrade-linksys_ea3500/')
+            folder.type = tarfile.DIRTYPE
+            if case != 'missing-dir':
+                tar.addfile(folder)
+            ctrl = b'BOARD=other' if case == 'board' else b'BOARD=linksys_ea3500\n'
+            files = [('CONTROL', ctrl), ('kernel', kernel), ('root', b'hsqs')]
+            if case == 'duplicate':
+                files.append(files[-1])
+            for name, data in files:
+                prefix = 'sysupgrade-linksys,ea3500/' if case == 'mixed' and name == 'root' else folder.name
+                item = tarfile.TarInfo(prefix + name)
                 item.size = len(data)
                 tar.addfile(item, io.BytesIO(data))
         try:
             verify(path)
         except ValueError:
-            assert kernel != sample(4096)
+            assert case != 'normal'
         else:
-            assert kernel == sample(4096)
+            assert case == 'normal', case
