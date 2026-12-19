@@ -70,3 +70,12 @@ rootfs 还包含原厂 JNAP 管理界面、`syscfg`/`sysevent` 服务框架、�
 | LAN VLAN 用 CPU port 5、WAN VLAN 用 CPU port 6（2015 上游 swconfig 依据） | 已准备双链路实验 patch，研究 6.12 DSA conduit LAG；比较单流/多流和拔线回退 | 补丁 dry-run 通过，未编译/实测；不并入默认 DTS |
 | 设备身份/凭据与无线校准 | 身份字段与凭据不入库；经确认的该板校准可供最终单设备私有变体使用，不跨设备迁移 | 校准文件仍待核对格式/来源；身份凭据仍排除 |
 | `ap8x.ko` 与配套旧固件 | 上游 MWL8K 保持为基线；分析旧模块 ABI、固件版本、旧私有命令与校准接口，提取可兼容策略 | 已确认旧模块不能直接装入 6.12；后续继续做功能/固件兼容实验，非因闭源而排除 |
+
+### 双槽 CRC 回放与聚合差异（实机 #50456655891 后续）
+
+`python3 -B tools/audit_ea3500_jffs.py` 直接扫描两份完整 20 MiB 槽，首个有效目录/索引节点均在槽内 0x2d0000，比 0x300000 导出边界早 192 KiB；不据此改写现行布局。校验 JFFS2 头、节点、名称或数据 CRC，按目录项版本和 inode 片段重放，支持原样、ZERO、RTIME、zlib。只读内存分析，不执行、释放或提交厂商文件。按父 inode 和名称选取局部最新项，不是完整可达目录树，不以数量替代原清单；旧槽内核 CRC 异常不影响独立节点复核。
+
+- mtd3/mtd5 分别扫描到 1988/1455 个可重组普通文件项，各 21 个 .ko 项。两套 ap8x.ko SHA256 不同，均已固化验证。两份 mod_bdutil.ko 命中 mvEthSwitchRegWrite，不能推出 NAT 快速路径。所扫描内容未命中 mv_nfp、mvnfp、fastpath、fast_nat、fastnat、hw_nat 等明文，不排除不同命名或内嵌实现。
+- 双槽脚本均复核到 wdev0 txantenna 5、3x3rate 0、rxantenna 3 以及 VAP ampdutx 1、amsdu 1。这是对旧证据的独立回放，不是实际聚合率。实测 caps 0x2fef6bb9 / 0x2fefebbc 对应 RX/TX 掩码 7/5、7/7，均含 MIMO、HT40、SGI20/40、AMPDU、MAX_AMSDU；[mwl8k.c](https://github.com/gregkh/linux/blob/v6.18.67/drivers/net/wireless/marvell/mwl8k.c#L2427) 按位数构造 MCS，2.4 GHz 为 3RX/2TX，5 GHz 为 3RX/3TX 能力，不代表实际协商。Intel 6205 只能验证至两流。
+- [AP 发送](https://github.com/gregkh/linux/blob/v6.18.67/drivers/net/wireless/marvell/mwl8k.c#L1997) 对 HT STA、非 EAPOL QoS 数据按 STA/TID 统计；约一秒窗口、严格大于 64 包且 is_ampdu_allowed 才尝试新建流，仍需队列和 BA 协商。4 WMM、最多 8 AMPDU 队列并非天线数。固件控速，驱动清除 TX 状态速率索引，不能用缺失 TX rate 判断单流。后续应区分 AP 发往客户端与反向，在客户端取接收速率及 BA 证据。
+- [mac80211 tx.c:3561](https://github.com/gregkh/linux/blob/v6.18.67/net/mac80211/tx.c#L3561) 软件聚合函数检查 TX_AMSDU，固定 mwl8k.c 未见设置该标志。HT MAX_AMSDU 是接收能力，不能作为主机 TX A-MSDU 已启用证据；不能排除固件内部处理，也不能直接强开标志。`sh tools/recheck_ea3500.sh` 固定上游校验，非实际编译后报文跟踪。

@@ -11,6 +11,7 @@ fetch() {
     printf '%s  %s\n' "$3" "$file" | sha256sum -c -
 }
 python3 tools/audit_backup.py
+python3 tools/audit_ea3500_jffs.py
 python3 tools/test_ea3500_slot.py
 python3 tools/test_ea3500_compat.py
 python3 tools/test_ea3500_upgrade.py
@@ -23,13 +24,14 @@ python3 tools/test_ea3500_bench.py
 python3 tools/test_ea3500_extra.py
 python3 tools/test_ram_image.py
 fetch v6.18.67 drivers/net/wireless/marvell/mwl8k.c 62f16adafd64394279ce4d5861a1d8cbde09fd2f1ff9de53d6f0649175d71647
+fetch v6.18.67 net/mac80211/tx.c 394ffb1f7e71585f2097a1f95f157f05072e6d09928b3f2ca21f3c0f63e65b45
 fetch v6.12.121 net/dsa/dsa.c 4dfae0925e6023dcdb5e1104f1bf70cb1f845f5030a42920f79b221334a30a62
 fetch v6.12.121 drivers/net/dsa/mv88e6xxx/chip.c c26287211a77ac92abe6785e0245ae908fe86e99fc3dc3676bf101fbf93e5a95
 python3 tools/test_ea3500_firmware.py --mwl8k-source "$tmp/mwl8k.c"
 python3 tools/test_ea3500_split.py "$tmp/dsa.c" "$tmp/chip.c"
 fetch v6.12.121 drivers/net/ethernet/marvell/mv643xx_eth.c 4342e279b6d1f2013d977bc9ff2423d9b1600cd8eba54c89fd0b28040e28737b
 fetch v6.12.121 net/dsa/tag_dsa.c d6ca1e0c7ecf4b6d69f83c8f2481c4e02d2ddd768eaf402b08e28c189b7e944b
-python3 tools/audit_ea3500_drivers.py "$tmp/mv643xx_eth.c" "$tmp/tag_dsa.c" "$tmp/mwl8k.c"
+python3 tools/audit_ea3500_drivers.py "$tmp/mv643xx_eth.c" "$tmp/tag_dsa.c" "$tmp/mwl8k.c" "$tmp/tx.c"
 fetch v6.12.121 net/dsa/user.c f4bb1c75b08266cd83619aded518171304f5a7bf943ddab61ea470b4d81841ec
 fetch v6.12.121 net/netfilter/nft_flow_offload.c aff739e58b036e0a30e17a3fa1af170c33d3600ba0abd704bfa4b279a7c8f774
 fetch v6.12.121 net/netfilter/nf_flow_table_ip.c 5c3d9b4492618f70d549cdbbe07302cb3e1e4e1da9fb39cc6ce7e71decc80e6f

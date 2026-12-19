@@ -34,7 +34,7 @@ for expected in ['4 RX queues','2 TX Queues','q0=128 q1=128 q2=128 q3=128','q0=5
                  'SKB Recycle supported - (Disabled)','SKB Reuse supported - (Disabled)']:
     assert expected in log
 print('OEM serial: 4 RX x 128, 2 TX x 532; SKB reuse/recycle disabled')
-eth, tag, mwl = [Path(p).read_text() for p in sys.argv[1:]]
+eth, tag, mwl = [Path(p).read_text() for p in sys.argv[1:4]]
 for key, n in [('RX',128),('TX',512)]:
     assert re.search(rf'#define DEFAULT_{key}_QUEUE_SIZE\s+{n}\b',eth)
 for text in ('set_rx_coal(mp, 250)', 'set_tx_coal(mp, 0)', 'skb_checksum_help(skb)',
@@ -48,3 +48,20 @@ for cap in (0x2fef6bb9, 0x2fefebbc):
              for k in ('AMPDU','MAX_AMSDU','RX_ANTENNA_MASK','TX_ANTENNA_MASK')}
     print(hex(cap), 'RX/TX mask bits', *(bin(cap & flags[k+'_ANTENNA_MASK']).count('1') for k in ('RX','TX')),
           'AMPDU/MAX_AMSDU flags', *(bool(cap & flags[k]) for k in ('AMPDU','MAX_AMSDU')))
+
+# 固定 backports 对应上游；独立调用仍可只提供原三个文件。
+for token in ('MWL8K_AMPDU_PACKET_THRESHOLD 64', 'tx_stats->pkts > MWL8K_AMPDU_PACKET_THRESHOLD',
+              'tx_stats->start_time + HZ', 'mwl8k_tx_count_packet(sta, tid)',
+              'mwl8k_ampdu_allowed(sta, tid)', 'ieee80211_hw_set(hw, AMPDU_AGGREGATION)',
+              'info->status.rates[0].idx = -1', 'IEEE80211_HT_CAP_MAX_AMSDU'):
+    assert token in mwl, token
+assert not re.search(r'ieee80211_hw_set\(\w+,\s*TX_AMSDU\)',mwl)
+for caps, tx in [(0x2fef6bb9,5),(0x2fefebbc,7)]:
+    assert (caps>>14)&7 == tx and (caps>>17)&7 == 7
+    for feature in ('SHORTGI_20MHZ','SHORTGI_40MHZ','40MHZ','MIMO','AMPDU','MAX_AMSDU'):
+        mask = re.search(rf'#define MWL8K_CAP_{feature}\s+(0x[0-9a-fA-F]+)',mwl)[1]
+        assert caps & int(mask,16), feature
+if len(sys.argv)==5:
+    mac = Path(sys.argv[4]).read_text()
+    assert 'if (!ieee80211_hw_check(&local->hw, TX_AMSDU))\n\t\treturn false;' in mac
+    print('PASS: HT masks, per-TID AMPDU gate, mac80211 TX_AMSDU prerequisite')
