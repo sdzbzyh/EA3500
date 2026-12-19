@@ -39,3 +39,4 @@ for marker in 'gpio1 15 GPIO_ACTIVE_LOW' 'gpio1 16 GPIO_ACTIVE_LOW' 'gpio0 7 GPI
 done
 echo 'PASS: pinned EA3500 DTS + dual CPU preserves WPS, reset and power LED wiring'
 node tools/test_ea3500_view.js firmware/openwrt-25.12/experimental/split/runtime/www/luci-static/resources/view/ea3500.js
+python3 tools/test_ea3500_pair.py
