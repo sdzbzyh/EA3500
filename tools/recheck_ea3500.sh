@@ -16,6 +16,8 @@ python3 tools/test_ea3500_compat.py
 python3 tools/test_ea3500_upgrade.py
 python3 tools/test_ea3500_isolation.py
 python3 tools/test_ea3500_soak.py
+python3 tools/test_ea3500_boot.py
+python3 tools/test_ea3500_window.py
 python3 tools/test_ea3500_bench.py
 python3 tools/test_ea3500_extra.py
 python3 tools/test_ram_image.py
