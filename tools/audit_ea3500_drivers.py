@@ -26,8 +26,8 @@ for slot, filename, start in [(1,'mtd3-kernel1.bin',0),(2,'mtd5-kernel2.bin',0x4
     assert b'mv_eth_rx_pool_fill' in kernel and b'Linux version 2.6.35.8' in kernel
     print('OEM 2: gzip offset', hex(start+64+with_header), 'bytes', len(kernel))
     strings = re.findall(rb'[ -~]{4,}',kernel)
-    for marker in ('segmentation offload','receive offload','mvNfp','fastpath','fast_nat','hw_nat','mv_eth_nfp'):
-        print(marker, sum(marker.encode() in s.lower() for s in strings))
+    for marker in ('segmentation offload','receive offload','mvNfp','fastpath','fast_nat','hw_nat','mv_eth_nfp','nfp_init','fastnat','mv_nfp'):
+        print(marker, sum(marker.lower().encode() in s.lower() for s in strings))
 
 log = (repo/'com15.log.txt').read_text(errors='replace')
 for expected in ['4 RX queues','2 TX Queues','q0=128 q1=128 q2=128 q3=128','q0=532 q1=532',

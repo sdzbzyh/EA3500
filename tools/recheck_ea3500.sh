@@ -18,6 +18,7 @@ python3 tools/test_ea3500_isolation.py
 python3 tools/test_ea3500_soak.py
 python3 tools/test_ea3500_boot.py
 python3 tools/test_ea3500_window.py
+python3 tools/test_ea3500_flow.py
 python3 tools/test_ea3500_bench.py
 python3 tools/test_ea3500_extra.py
 python3 tools/test_ram_image.py
@@ -29,6 +30,11 @@ python3 tools/test_ea3500_split.py "$tmp/dsa.c" "$tmp/chip.c"
 fetch v6.12.121 drivers/net/ethernet/marvell/mv643xx_eth.c 4342e279b6d1f2013d977bc9ff2423d9b1600cd8eba54c89fd0b28040e28737b
 fetch v6.12.121 net/dsa/tag_dsa.c d6ca1e0c7ecf4b6d69f83c8f2481c4e02d2ddd768eaf402b08e28c189b7e944b
 python3 tools/audit_ea3500_drivers.py "$tmp/mv643xx_eth.c" "$tmp/tag_dsa.c" "$tmp/mwl8k.c"
+fetch v6.12.121 net/dsa/user.c f4bb1c75b08266cd83619aded518171304f5a7bf943ddab61ea470b4d81841ec
+fetch v6.12.121 net/netfilter/nft_flow_offload.c aff739e58b036e0a30e17a3fa1af170c33d3600ba0abd704bfa4b279a7c8f774
+fetch v6.12.121 net/netfilter/nf_flow_table_ip.c 5c3d9b4492618f70d549cdbbe07302cb3e1e4e1da9fb39cc6ce7e71decc80e6f
+fetch v6.12.121 net/netfilter/nf_conntrack_standalone.c d2145dcb3c720498ab2361f6272673eb3a632ac4ec88938ea07d82174f1bd56e
+python3 tools/audit_ea3500_flow.py "$tmp"
 ref=$(awk '$1=="luci" {print $2}' firmware/openwrt-25.12/feeds.lock)
 gh api -H 'Accept: application/vnd.github.raw+json' "repos/openwrt/luci/contents/modules/luci-base/ucode/zoneinfo.uc?ref=$ref" > "$tmp/zoneinfo.uc"
 # 固定 OpenWrt 使用的 UCI CLI，私有测试配置，不运行设备端服务。
