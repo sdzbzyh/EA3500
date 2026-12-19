@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as tmp:
     script = Path('files/usr/sbin/ea3500-timezone').read_text()
     for old,new in [('/tmp/sysinfo/board_name','board'),('/var/run/ea3500-tz','state'),
                     ('/usr/share/ea3500/zones','files/usr/share/ea3500/zones'),
-                    ('/proc/uptime','uptime'),('/tmp/TZ','TZfile'),('/tmp/localtime','localtime'),('/etc/init.d/system','reload')]:
+                    ('logger -t ', './logger -t '),('/proc/uptime','uptime'),('/tmp/TZ','TZfile'),('/tmp/localtime','localtime'),('/etc/init.d/system','./reload')]:
         script = script.replace(old,new)
     Path('board').write_text('linksys,ea3500\n')
     Path('uptime').write_text('1500.00 0\n')

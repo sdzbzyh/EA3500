@@ -119,7 +119,12 @@ jobs:
           python3 -B "$GITHUB_WORKSPACE/tools/test_ea3500_upgrade.py"
           python3 -B "$GITHUB_WORKSPACE/tools/test_ea3500_compat.py"
           python3 -B "$GITHUB_WORKSPACE/tools/test_ram_image.py"
-          python3 -B "$GITHUB_WORKSPACE/tools/test_ea3500_runtime.py" feeds/luci/modules/luci-base/ucode/zoneinfo.uc
+          python3 -B "$GITHUB_WORKSPACE/tools/test_ea3500_runtime.py" feeds/luci/modules/luci-base/ucode/zoneinfo.uc 2>runtime-test.err || {
+            cat runtime-test.err >&2
+            tail -10 runtime-test.err | sed "s/^/::error::/"
+            exit 1
+          }
+          rm runtime-test.err
           python3 -B "$split/stage.py"
           node --check files/www/luci-static/resources/view/ea3500.js
           node "$GITHUB_WORKSPACE/tools/test_ea3500_view.js" files/www/luci-static/resources/view/ea3500.js
