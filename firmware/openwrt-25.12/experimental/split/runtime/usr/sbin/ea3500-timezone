@@ -44,12 +44,23 @@ rule=$(awk -F '\t' -v z="$zone" '$1==z {print $2; exit}' "$table")
 [ -n "$rule" ] || exit 1
 eligible || exit 0
 # 私有 delta 目录，避免顺带提交 LuCI 暂存配置。
+# UCI -P sets CLI_FLAG_NOCOMMIT and returns 0; -t permits commit.
 stage=$state.lock/delta
 mkdir "$stage"
-uci -P "$stage" set "$sys.zonename=$zone"
-uci -P "$stage" set "$sys.timezone=$rule"
-uci -P "$stage" set "$sys.ea3500_auto_tz=done"
+uci -t "$stage" set "$sys.zonename=$zone"
+uci -t "$stage" set "$sys.timezone=$rule"
+uci -t "$stage" set "$sys.ea3500_auto_tz=done"
 eligible || exit 0
-uci -P "$stage" commit system
+uci -t "$stage" commit system
+if [ "$(get zonename)" != "$zone" ] || [ "$(get timezone)" != "$rule" ] ||
+   [ "$(get ea3500_auto_tz)" != done ]; then
+    logger -t ea3500-timezone 'UCI readback failed'
+    exit 1
+fi
 /etc/init.d/system reload
-logger -t ea3500-timezone '时区已自动设置；后续以手动配置为准'
+if [ "$(cat /tmp/TZ 2>/dev/null || :)" != "$rule" ] &&
+   [ "$(readlink /tmp/localtime 2>/dev/null || :)" != "/usr/share/zoneinfo/$zone" ]; then
+    logger -t ea3500-timezone 'UCI saved, runtime timezone not confirmed'
+    exit 1
+fi
+logger -t ea3500-timezone "timezone applied: $zone"

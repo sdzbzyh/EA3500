@@ -29,7 +29,14 @@ fetch v6.12.121 net/dsa/tag_dsa.c d6ca1e0c7ecf4b6d69f83c8f2481c4e02d2ddd768eaf40
 python3 tools/audit_ea3500_drivers.py "$tmp/mv643xx_eth.c" "$tmp/tag_dsa.c" "$tmp/mwl8k.c"
 ref=$(awk '$1=="luci" {print $2}' firmware/openwrt-25.12/feeds.lock)
 gh api -H 'Accept: application/vnd.github.raw+json' "repos/openwrt/luci/contents/modules/luci-base/ucode/zoneinfo.uc?ref=$ref" > "$tmp/zoneinfo.uc"
-python3 tools/test_ea3500_runtime.py "$tmp/zoneinfo.uc"
+# 固定 OpenWrt 使用的 UCI CLI，私有测试配置，不运行设备端服务。
+curl -fsSL https://codeload.github.com/openwrt/uci/tar.gz/66127cd76c5d0bd46d5a90302cc6110f53a4e2f8 -o "$tmp/uci.tar.gz"
+printf '%s  %s\n' 3c29f63e67c548e2662c77814e1c692cef99926ebe135fc6a185ca925d4b0abe "$tmp/uci.tar.gz" | sha256sum -c -
+mkdir "$tmp/uci"
+tar xzf "$tmp/uci.tar.gz" -C "$tmp/uci" --strip-components=1
+(cd "$tmp/uci" && touch uci_config.h && sed -i "s|/tmp/.uci|$tmp/isolated-delta|g" uci.h &&
+    cc -I. cli.c libuci.c file.c util.c delta.c parse.c -o ../uci-cli)
+python3 tools/test_ea3500_runtime.py "$tmp/zoneinfo.uc" "$tmp/uci-cli"
 ref=efb7da7b6ce701bfc4230a4bf576e9fa060925cc
 gh api -H 'Accept: application/vnd.github.raw+json' "repos/openwrt/openwrt/contents/target/linux/kirkwood/files/arch/arm/boot/dts/marvell/kirkwood-ea3500.dts?ref=$ref" > "$tmp/ea.dts"
 printf '%s  %s\n' 7173b7d1445b17663346e8df7ec070e0fe04b7d11e25c2b51712c45c01743a42 "$tmp/ea.dts" | sha256sum -c -
