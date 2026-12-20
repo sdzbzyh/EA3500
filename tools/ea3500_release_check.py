@@ -44,10 +44,20 @@ def check(run, sha):
     packages = []
     with tempfile.TemporaryDirectory() as tmp:
         for a in artifacts:
-            path = Path(tmp)/'archive.zip'
-            with path.open('wb') as out:
-                subprocess.run(['gh','api',API+f"/artifacts/{a['id']}/zip"],stdout=out,stderr=subprocess.PIPE,check=True)
-            pkg = read(path,a['digest'][7:])
+            digest = a['digest'][7:]
+            archived = Path('artifacts/EA3500')/str(run)/(a['name']+'.zip')
+            if archived.is_file():
+                # Prefer the exact archived ZIP only after checking the API's digest.
+                pkg = read(archived,digest)
+            else:
+                path = Path(tmp)/'archive.zip'
+                try:
+                    with path.open('wb') as out:
+                        subprocess.run(['gh','api',API+f"/artifacts/{a['id']}/zip"],stdout=out,stderr=subprocess.PIPE,check=True)
+                except subprocess.CalledProcessError as error:
+                    detail = error.stderr.decode(errors='replace').strip()
+                    raise ValueError(f"附件下载失败（{a['name']}）：{detail or error}") from error
+                pkg = read(path,digest)
             lines = pkg['build'].decode().splitlines()
             for k,v in [('GITHUB_SHA',sha),('GITHUB_RUN_ATTEMPT',info['run_attempt']),('GITHUB_RUN_ID',run)]:
                 if [s for s in lines if s.startswith(k+':')] != [f'{k}: {v}']:
