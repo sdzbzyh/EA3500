@@ -15,6 +15,23 @@ def metadata(path):
     return json.loads(subprocess.check_output(['gh','api',API+path]))
 
 
+def resolve_run_sha(commit_ref, info):
+    """Resolve a full or abbreviated commit against the selected Actions run.
+
+    Old source commits may no longer be present in a shallow/local checkout. The
+    Actions run metadata is authoritative here; local git object availability is
+    not required for reviewing an already archived build.
+    """
+    sha = info.get('head_sha')
+    if (not isinstance(commit_ref, str) or
+            not re.fullmatch(r'[0-9a-f]{7,40}', commit_ref) or
+            not isinstance(sha, str) or
+            not re.fullmatch(r'[0-9a-f]{40}', sha) or
+            not sha.startswith(commit_ref)):
+        raise ValueError('提交哈希与 Actions run 不匹配')
+    return sha
+
+
 def validate(run, sha, info):
     if (info['id'] != run or info['head_sha'] != sha or
             info['path'] != '.github/workflows/ea3500-split.yml' or
@@ -37,8 +54,9 @@ def select(data, sha):
     return [by_name[p+sha] for p in PREFIXES]
 
 
-def check(run, sha):
+def check(run, commit_ref):
     info = metadata(f'/runs/{run}')
+    sha = resolve_run_sha(commit_ref, info)
     validate(run,sha,info)
     artifacts = select(metadata(f'/runs/{run}/artifacts'),sha)
     packages = []
@@ -72,9 +90,8 @@ if __name__=='__main__':
     parser.add_argument('commit')
     args = parser.parse_args()
     if not re.fullmatch('[0-9a-f]{7,40}',args.commit):
-        parser.error('需要本地提交哈希')
+        parser.error('需要 7–40 位十六进制提交哈希，并且必须与指定 Actions run 匹配')
     try:
-        sha = subprocess.check_output(['git','rev-parse','--verify',args.commit+'^{commit}'],text=True).strip()
-        check(args.run,sha)
+        check(args.run,args.commit)
     except (ValueError,KeyError,OSError,subprocess.CalledProcessError) as error:
         parser.error(str(error))
